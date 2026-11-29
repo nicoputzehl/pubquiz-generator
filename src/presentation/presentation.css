@@ -1,0 +1,186 @@
+/* Präsentation: 16:9-Bühne, die das Fenster maximal ausfüllt (SPEC §6).
+   Schriftgrößen in cqh (Prozent der Bühnenhöhe) → gleich lesbar auf Laptop und Beamer. */
+
+.presentation {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+  color: var(--color-text);
+  user-select: none;
+}
+
+.presentation--message {
+  gap: 16px;
+  place-content: center;
+  color: var(--color-text-muted);
+  user-select: auto;
+}
+
+.stage {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--color-bg);
+  container-type: size;
+  cursor: pointer;
+}
+
+.stage__progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 0.6cqh;
+  background: var(--color-accent);
+  opacity: 0.6;
+  transition: width 200ms ease;
+}
+
+.slide {
+  display: flex;
+  flex-direction: column;
+  gap: 4cqh;
+  height: 100%;
+  padding: 8cqh 7cqw;
+}
+
+.slide--center {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.slide__kicker {
+  margin: 0;
+  font-size: 4.5cqh;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-accent);
+}
+
+.slide__hero {
+  margin: 0;
+  font-size: 11cqh;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.slide__question {
+  margin: 0;
+  font-size: 7.5cqh;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.slide__answer {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5cqh;
+  margin-top: auto;
+  padding: 3cqh 4cqh;
+  border-left: 1cqh solid var(--color-correct);
+  border-radius: 1.5cqh;
+  background: rgb(60 196 124 / 0.12);
+  font-size: 7cqh;
+  font-weight: 700;
+}
+
+.slide__answer-label {
+  font-size: 3.5cqh;
+  font-weight: 600;
+  color: var(--color-correct);
+}
+
+.slide__text {
+  font-size: 5.5cqh;
+  line-height: 1.4;
+}
+
+.slide__text p,
+.slide__text ul,
+.slide__text ol {
+  margin: 0 0 2.5cqh;
+}
+
+.slide__text--center {
+  font-size: 7cqh;
+}
+
+/* Sprungliste */
+.jump {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.7);
+  user-select: auto;
+}
+
+.jump__panel {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  padding: 20px;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.jump__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.jump__header h2 {
+  margin: 0;
+}
+
+.jump__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jump__list {
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jump__item button {
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: calc(var(--radius) / 2);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.jump__item--level1 button {
+  padding-left: 32px;
+  color: var(--color-text-muted);
+}
+
+.jump__item button:hover,
+.jump__item button:focus-visible {
+  background: rgb(255 255 255 / 0.08);
+  outline: none;
+}
+
+.jump__item button[aria-current='step'] {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.jump__help {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}

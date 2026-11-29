@@ -1,0 +1,135 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.toolbar h2,
+.toolbar h3,
+.toolbar h4 {
+  margin: 0;
+}
+
+.card {
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+a {
+  color: var(--color-accent);
+}
+
+.button {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid var(--color-text-muted);
+  border-radius: calc(var(--radius) / 2);
+  background: transparent;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.button--primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.button--danger {
+  border-color: transparent;
+  color: var(--color-text-muted);
+}
+
+.button--danger:hover {
+  color: #ff7070;
+}
+
+.button--small {
+  padding: 2px 8px;
+  font-size: 0.9rem;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.field label {
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #3a3e4a;
+  border-radius: calc(var(--radius) / 2);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field input:focus,
+.field textarea:focus {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+.field__hint {
+  color: var(--color-text-muted);
+}
+
+.quiz-list {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quiz-list__item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.quiz-list__title {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.quiz-list__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.questions {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.question {
+  padding: 12px;
+  border-left: 3px solid var(--color-accent);
+  border-radius: calc(var(--radius) / 2);
+  background: rgb(255 255 255 / 0.03);
+}

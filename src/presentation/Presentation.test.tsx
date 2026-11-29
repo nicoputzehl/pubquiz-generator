@@ -1,0 +1,141 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { memoryStorage } from '../test/fakeStorage';
+import { setHash } from '../test/renderApp';
+import type { Storage } from '../storage/StorageProvider';
+
+const update = vi.hoisted(() => ({ updateAvailable: true }));
+vi.mock('../pwa/useAppUpdate', () => ({
+  useAppUpdate: () => ({ updateAvailable: update.updateAvailable, applyUpdate: vi.fn(), dismiss: vi.fn() }),
+}));
+const { App } = await import('../App');
+
+let storage: Storage;
+let quizId: string;
+
+beforeEach(async () => {
+  storage = await memoryStorage();
+  const quiz = await storage.quizzes.create('Kneipenquiz');
+  quizId = quiz.id;
+  await storage.quizzes.updateQuiz(quiz.id, { intro: 'Viel **Spaß**!' });
+  const r = await storage.quizzes.addRound(quiz.id, 'Geografie');
+  const q1 = await storage.quizzes.addQuestion(r.id);
+  await storage.quizzes.updateQuestion(q1.id, { text: 'Hauptstadt von Frankreich?', answer: 'Paris' });
+  const q2 = await storage.quizzes.addQuestion(r.id);
+  await storage.quizzes.updateQuestion(q2.id, { text: 'Längster Fluss?', answer: 'Nil' });
+});
+
+async function present(step = 0) {
+  setHash(`#/quiz/${quizId}/praesentieren/${step}`);
+  render(<App openStorage={async () => storage} />);
+  return screen.findByRole('region', { name: 'Präsentation' });
+}
+
+const stage = () => screen.getByRole('region', { name: 'Präsentation' });
+const stepInUrl = () => Number(window.location.hash.split('/').at(-1));
+
+describe('Präsentation', () => {
+  it('läuft per Tastatur durch den kompletten Ablauf inklusive Auflösung', async () => {
+    await present();
+    const seen: string[] = [];
+    const snap = () => seen.push(stage().textContent!.replace(/\s+/g, ' ').trim());
+
+    snap();
+    for (let i = 0; i < 9; i++) {
+      await userEvent.keyboard('{ArrowRight}');
+      snap();
+    }
+
+    expect(seen).toEqual([
+      'Kneipenquiz',
+      'ErklärungViel Spaß!',
+      'Runde 1Geografie',
+      'Runde 1 · Frage 1/2Hauptstadt von Frankreich?',
+      'Runde 1 · Frage 2/2Längster Fluss?',
+      'AuflösungAuflösung Runde 1',
+      'Runde 1 · Frage 1/2Hauptstadt von Frankreich?',
+      'Runde 1 · Frage 1/2Hauptstadt von Frankreich?AntwortParis',
+      'Runde 1 · Frage 2/2Längster Fluss?',
+      'Runde 1 · Frage 2/2Längster Fluss?AntwortNil',
+    ]);
+
+    await userEvent.keyboard('{ArrowRight}');
+    expect(stage()).toHaveTextContent('Danke fürs Mitspielen!');
+    // am Ende bleibt es beim Abschluss
+    await userEvent.keyboard('{ArrowRight}');
+    expect(stage()).toHaveTextContent('Danke fürs Mitspielen!');
+    expect(stepInUrl()).toBe(10);
+  });
+
+  it('geht zurück, auch aus der Auflösung, und unterstützt Clicker-Tasten', async () => {
+    await present(7); // Frage 1 mit Antwort
+    expect(screen.getByTestId('answer')).toHaveTextContent('Paris');
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(screen.queryByTestId('answer')).not.toBeInTheDocument();
+    await userEvent.keyboard('{PageUp}');
+    expect(stage()).toHaveTextContent('Auflösung Runde 1');
+    await userEvent.keyboard('{PageDown}');
+    await userEvent.keyboard('{PageDown}');
+    expect(screen.getByTestId('answer')).toHaveTextContent('Paris');
+  });
+
+  it('Klick auf die Bühne geht weiter', async () => {
+    await present();
+    await userEvent.click(stage());
+    expect(stage()).toHaveTextContent('Viel Spaß!');
+    expect(stepInUrl()).toBe(1);
+  });
+
+  it('startet an der Position aus der URL und korrigiert ungültige Positionen', async () => {
+    await present(999);
+    expect(stage()).toHaveTextContent('Danke fürs Mitspielen!');
+    await waitFor(() => expect(stepInUrl()).toBe(10));
+  });
+
+  it('Sprungliste: öffnen mit Esc oder G, springen, schließen', async () => {
+    await present();
+    await userEvent.keyboard('{Escape}');
+    const dialog = screen.getByRole('dialog', { name: 'Springen zu …' });
+    const items = within(dialog).getAllByRole('button').map((b) => b.textContent);
+    expect(items).toEqual(
+      expect.arrayContaining(['Kneipenquiz', 'Runde 1: Geografie', 'Frage 1/2', 'Auflösung Runde 1', 'Auflösung Frage 2/2', 'Abschluss']),
+    );
+    // aktuelle Folie ist markiert
+    expect(within(dialog).getByRole('button', { name: 'Kneipenquiz' })).toHaveAttribute('aria-current', 'step');
+
+    // Pfeiltasten navigieren nicht, solange die Liste offen ist
+    await userEvent.keyboard('{ArrowRight}');
+    expect(stepInUrl()).toBe(0);
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Auflösung Frage 2/2' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(stage()).toHaveTextContent('Längster Fluss?');
+    expect(screen.queryByTestId('answer')).not.toBeInTheDocument();
+
+    await userEvent.keyboard('g');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('„Präsentation beenden“ führt zurück in den Editor', async () => {
+    await present(3);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Präsentation beenden' }));
+    await waitFor(() => expect(window.location.hash).toBe(`#/quiz/${quizId}`));
+    expect(await screen.findByLabelText('Titel des Quiz')).toBeInTheDocument();
+  });
+
+  it('zeigt keinen Update-Hinweis während der Präsentation', async () => {
+    update.updateAvailable = true;
+    await present();
+    expect(screen.queryByText('Neue Version verfügbar.')).not.toBeInTheDocument();
+  });
+
+  it('zeigt einen eigenen Abschlusstext als Markdown', async () => {
+    await storage.quizzes.updateQuiz(quizId, { outro: '**Prost!**' });
+    await present(999);
+    expect(within(stage()).getByText('Prost!').tagName).toBe('STRONG');
+  });
+});

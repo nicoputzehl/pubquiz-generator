@@ -131,8 +131,8 @@ Probleme werden als Liste angezeigt, mit Sprung zum betroffenen Feld.
 ### Steuerung
 
 - Vor/zurück jederzeit per Pfeiltasten, Klick oder Presenter-Clicker – auch während der Auflösung.
-- Sprungliste zu Runden/Fragen über `Esc`.
-- Vollbild per F11 / Vollbild-Taste.
+- Sprungliste zu Runden/Fragen über `Esc` oder `G` (im Vollbild beendet der Browser mit `Esc` zuerst das Vollbild, daher `G` als Alternative).
+- Vollbild per F11, Taste `F` oder Button in der Sprungliste.
 
 ## 7. Nach v1 (bewusst zurückgestellt)
 

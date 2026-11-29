@@ -1,0 +1,140 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { QuizTree } from '../quiz/model';
+import { href, navigate } from '../router';
+import { useStorage } from '../storage/StorageProvider';
+import { t } from '../strings/de';
+import { keyAction } from './keys';
+import { slideLabels } from './labels';
+import { SlideView } from './SlideView';
+import { buildSlides, clampStep, jumpTargets } from './slides';
+import './presentation.css';
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen?.();
+  else void document.documentElement.requestFullscreen?.().catch(() => {});
+}
+
+export function Presentation({ id, step }: { id: string; step: number }) {
+  const { quizzes } = useStorage();
+  const [tree, setTree] = useState<QuizTree | null | undefined>(undefined);
+  const [jumpOpen, setJumpOpen] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let alive = true;
+    quizzes.get(id).then((q) => alive && setTree(q ?? null));
+    return () => {
+      alive = false;
+    };
+  }, [quizzes, id]);
+
+  const slides = useMemo(() => (tree ? buildSlides(tree) : []), [tree]);
+  const current = clampStep(step, slides.length);
+
+  const go = useCallback(
+    (n: number) => navigate({ name: 'present', id, step: clampStep(n, slides.length) }, { replace: true }),
+    [id, slides.length],
+  );
+
+  // Ungültige Position in der URL korrigieren (z. B. nach Löschen von Fragen)
+  useEffect(() => {
+    if (slides.length > 0 && current !== step) go(current);
+  }, [slides.length, current, step, go]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const action = keyAction(e);
+      if (!action) return;
+      if (jumpOpen) {
+        if (action === 'jumpList') {
+          e.preventDefault();
+          setJumpOpen(false);
+        }
+        return; // In der Übersicht navigieren Tab/Enter normal
+      }
+      e.preventDefault();
+      if (action === 'next') go(current + 1);
+      else if (action === 'prev') go(current - 1);
+      else if (action === 'first') go(0);
+      else if (action === 'last') go(slides.length - 1);
+      else if (action === 'jumpList') setJumpOpen(true);
+      else if (action === 'fullscreen') toggleFullscreen();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [jumpOpen, current, slides.length, go]);
+
+  useEffect(() => {
+    if (jumpOpen) dialogRef.current?.querySelector<HTMLElement>('[aria-current="step"]')?.focus();
+  }, [jumpOpen]);
+
+  if (tree === undefined) return <div className="presentation presentation--message">{t.presentation.loading}</div>;
+  if (tree === null)
+    return (
+      <div className="presentation presentation--message" role="alert">
+        <p>{t.quiz.notFound}</p>
+        <a href={href({ name: 'home' })}>{t.quiz.back}</a>
+      </div>
+    );
+
+  const exit = () => {
+    if (document.fullscreenElement) void document.exitFullscreen?.();
+    navigate({ name: 'quiz', id });
+  };
+
+  return (
+    <div className="presentation">
+      <div
+        className="stage"
+        role="region"
+        aria-label={t.presentation.stageLabel}
+        aria-roledescription="slide"
+        data-step={current}
+        onClick={() => go(current + 1)}
+      >
+        <SlideView slide={slides[current]} />
+        <div className="stage__progress" aria-hidden="true" style={{ width: `${((current + 1) / slides.length) * 100}%` }} />
+      </div>
+
+      {jumpOpen && (
+        <div className="jump" role="dialog" aria-modal="true" aria-label={t.presentation.jumpTitle} ref={dialogRef}>
+          <div className="jump__panel">
+            <div className="jump__header">
+              <h2>{t.presentation.jumpTitle}</h2>
+              <div className="jump__actions">
+                <button className="button" onClick={toggleFullscreen}>
+                  {t.presentation.fullscreen}
+                </button>
+                <button className="button" onClick={exit}>
+                  {t.presentation.exit}
+                </button>
+                <button className="button button--primary" onClick={() => setJumpOpen(false)}>
+                  {t.presentation.close}
+                </button>
+              </div>
+            </div>
+            <ol className="jump__list">
+              {jumpTargets(slides, slideLabels).map((target) => {
+                const active = target.index === current || (target.index === current - 1 && slides[current].kind === 'answer');
+                return (
+                  <li key={target.index} className={`jump__item jump__item--level${target.level}`}>
+                    <button
+                      aria-current={active ? 'step' : undefined}
+                      onClick={() => {
+                        go(target.index);
+                        setJumpOpen(false);
+                      }}
+                    >
+                      {target.label}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            <p className="jump__help">{t.presentation.help}</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
