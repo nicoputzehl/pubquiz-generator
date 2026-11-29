@@ -1,0 +1,36 @@
+/* Farben & Grundwerte als CSS-Variablen – Vorbereitung für Theming (SPEC §6) */
+:root {
+  --color-bg: #14161c;
+  --color-surface: #1e212a;
+  --color-text: #f2f2f2;
+  --color-text-muted: #a0a4b0;
+  --color-accent: #f0a030;
+  --color-accent-text: #14161c;
+  --color-correct: #3cc47c;
+  --radius: 10px;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
