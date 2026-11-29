@@ -1,0 +1,131 @@
+# Pubquiz Generator – Spezifikation (v1)
+
+Stand: 2026-11-29. Ergebnis der Planungsrunde auf Basis von `IDEA.md`.
+
+## 1. Plattform & Tech-Stack
+
+- **Zielplattform:** nur Desktop – macOS und Windows.
+- **App-Form:** installierbare **PWA** (Progressive Web App), läuft nach der Installation komplett offline.
+  - Primär unterstützt: Chrome und Edge („App installieren“).
+  - Safari auf macOS („Zum Dock hinzufügen“): best effort.
+- **Stack:** React + TypeScript + Vite, `vite-plugin-pwa` (Service Worker, Offline-Caching).
+  - Kein React Native / Expo (keine Mobile-Zielplattform).
+- **Hosting:** statisch auf GitHub Pages, Deployment per GitHub Action.
+  - Feste Domain (idealerweise eigene Domain), da lokale Daten an den Origin gebunden sind – ein URL-Wechsel bedeutet leere Daten. Domain festlegen, bevor echte Daten angelegt werden.
+  - Keine Server-Logik, keine Datenübertragung, keine Accounts.
+- **App-Updates:** Neue Version wird im Hintergrund geladen und nur nach Bestätigung aktiviert („Neue Version verfügbar – neu laden“). Dieser Hinweis wird während einer laufenden Präsentation nie angezeigt.
+- **Sprache:** UI nur Deutsch. Alle UI-Texte zentral halten (z. B. ein Strings-Modul), damit Mehrsprachigkeit später nachrüstbar ist.
+
+## 2. Speicherung
+
+- **Metadaten:** SQLite-WASM (offizieller Build) mit OPFS (Origin Private File System).
+- **Medien:** Beim Hinzufügen werden Dateien **in den App-Speicher (OPFS) kopiert**, nicht referenziert.
+- **Persistenz:** `navigator.storage.persist()` anfordern; Status in den Einstellungen anzeigen.
+- **Datenmodell export-freundlich:**
+  - UUIDs als IDs
+  - relative Medienpfade
+  - Schema-Version
+
+### Export / Import (v1, minimal)
+
+- Ein Quiz wird als `.zip` exportiert: JSON (inkl. Schema-Version) + Mediendateien.
+- Import legt **immer eine Kopie** an (neue IDs), kein Zusammenführen/Überschreiben.
+
+## 3. Datenstruktur
+
+```
+Quiz
+ ├─ Name
+ ├─ Erklärung (optional, Markdown)
+ ├─ Abschlusstext (Standard: „Danke fürs Mitspielen!“, überschreibbar, Markdown)
+ └─ Runden (sortiert)
+     ├─ Name
+     ├─ Erklärung (optional, Markdown)
+     └─ Fragen (sortiert)
+```
+
+Markdown: nur einfach – Absätze, **fett**, Listen. Info-Screens enthalten nur Text, keine Medien.
+
+## 4. Fragetypen
+
+Jede Frage hat einen **Pflicht-Fragetext**.
+
+| Typ | Inhalt beim Stellen | Antwort (Pflicht) |
+|---|---|---|
+| Offen | nur Fragetext | Textantwort |
+| Multiple Choice | 2–6 Optionen (a, b, c, …) | genau eine Option als richtig markiert (kein zusätzliches Antwortfeld) |
+| Bild | 1–6 Bilder im Raster; ab 2 Bildern beschriftet a, b, c, … | eine Textantwort **pro Bild** |
+| Video | ein Video | Textantwort |
+| Sound | eine Audiodatei | Textantwort |
+
+### Medien
+
+- Formate (nur was Chrome/Edge nativ abspielen, keine Transkodierung):
+  - Bilder: JPG, PNG, WebP, GIF
+  - Audio: MP3, M4A, OGG, WAV
+  - Video: MP4 (H.264), WebM
+- Keine harte Größengrenze; Warnung ab ca. 200 MB pro Datei.
+- Video/Sound: Wiedergabe **startet manuell** (Klick/Leertaste), beliebig wiederholbar.
+- Kein Ausschnitt (Start-/Endzeit) in v1.
+
+## 5. Quizverwaltung
+
+- Quiz, Runden und Fragen anlegen, bearbeiten, löschen.
+- Drag & Drop zum Umsortieren von Runden, Fragen, MC-Optionen und Bildern.
+- Frage duplizieren.
+- Entwürfe sind jederzeit speicherbar, auch unvollständig.
+
+### Validierung vor dem Präsentieren
+
+Eine Präsentation lässt sich nur starten, wenn keine Fehler vorliegen, z. B.:
+
+- Quiz ohne Runden / Runde ohne Fragen
+- Frage ohne Fragetext oder ohne Pflicht-Antwort
+- MC ohne markierte richtige Option oder mit < 2 Optionen
+- Bild-/Video-/Soundfrage ohne Medium
+- Bildfrage mit fehlender Antwort zu einem Bild
+
+Probleme werden als Liste angezeigt, mit Sprung zum betroffenen Feld.
+
+## 6. Präsentation
+
+### Darstellung
+
+- Gespiegelte Einzelansicht (Laptop am Beamer, alle sehen dasselbe). Keine getrennte Presenter-Ansicht in v1 – Screens aber so bauen, dass sie später möglich ist.
+- Optimiert für 16:9-Vollbild, große Schrift.
+- Fragescreens zeigen „Runde X · Frage Y/Z“.
+- Festes, schlichtes Design; Farben als CSS-Variablen (Vorbereitung für Theming).
+- Keine Punktestände.
+
+### Ablauf
+
+1. Start-Screen mit Quizname
+2. Quiz-Erklärung (falls vorhanden)
+3. Pro Runde:
+   1. Screen mit Rundenname
+   2. Runden-Erklärung (falls vorhanden)
+   3. Alle Fragen der Runde (Aufbau je nach Fragetyp)
+   4. Screen „Auflösung Runde X“
+   5. Jede Frage der Runde erneut, zunächst ohne Antwort; ein Klick blendet die Antwort ein
+      - MC: richtige Option hervorgehoben, falsche ausgegraut
+      - Bild: Antwort unter dem jeweiligen Bild
+      - Video/Sound: Medium erneut abspielbar, Antwort darunter
+4. Abschluss-Screen
+
+### Steuerung
+
+- Vor/zurück jederzeit per Pfeiltasten, Klick oder Presenter-Clicker – auch während der Auflösung.
+- Sprungliste zu Runden/Fragen über `Esc`.
+- Vollbild per F11 / Vollbild-Taste.
+
+## 7. Nach v1 (bewusst zurückgestellt)
+
+- Fragetyp „Was haben diese Bilder gemeinsam?“ (eine Gesamtantwort für mehrere Bilder)
+- Fragen zwischen Runden verschieben
+- Quiz duplizieren (z. B. als Vorlage)
+- Theming (Farben, Logo, Hintergrund pro Quiz)
+- Medien-Ausschnitt (Start-/Endzeit) für Video/Sound
+- Antwort-Medium (z. B. Bild bei der Auflösung)
+- Getrennte Presenter-Ansicht
+- Mehrsprachigkeit
+- Komfortfunktionen für Import/Export (Zusammenführen, Überschreiben)
