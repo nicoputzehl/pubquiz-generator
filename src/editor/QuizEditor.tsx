@@ -8,6 +8,7 @@ import { t } from '../strings/de';
 import { AutoSaveField } from './AutoSaveField';
 import { ChoiceOptionsEditor } from './ChoiceOptionsEditor';
 import { EditorContext } from './EditorContext';
+import { ExportButton } from './ExportButton';
 import { ImageQuestionEditor } from './ImageQuestionEditor';
 import { MediaQuestionEditor } from './MediaQuestionEditor';
 import { DragHandle, SortableList, type DragHandleProps } from './SortableList';
@@ -53,15 +54,18 @@ export function QuizEditor({ id }: { id: string }) {
       <section className="editor">
         <div className="toolbar">
           <a href={href({ name: 'home' })}>{t.quiz.back}</a>
-          {problems.length === 0 ? (
-            <a className="button button--primary" href={href({ name: 'present', id, step: 0 })}>
-              {t.quiz.present}
-            </a>
-          ) : (
-            <button className="button button--primary" disabled aria-describedby="problems-summary">
-              {t.quiz.present}
-            </button>
-          )}
+          <div className="quiz-list__actions">
+            <ExportButton quizId={id} title={tree.title} />
+            {problems.length === 0 ? (
+              <a className="button button--primary" href={href({ name: 'present', id, step: 0 })}>
+                {t.quiz.present}
+              </a>
+            ) : (
+              <button className="button button--primary" disabled aria-describedby="problems-summary">
+                {t.quiz.present}
+              </button>
+            )}
+          </div>
         </div>
 
         {problems.length > 0 && <ProblemList problems={problems} />}

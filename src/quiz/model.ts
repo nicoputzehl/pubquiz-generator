@@ -83,3 +83,43 @@ export type ImagePatch = Partial<Pick<QuestionImage, 'answer'>>;
 
 /** a, b, c, … für Optionen und Bilder (SPEC §4). */
 export const optionLetter = (index: number) => String.fromCharCode(97 + index);
+
+/**
+ * Inhalt eines Quiz ohne IDs und Positionen (Reihenfolge = Array-Reihenfolge).
+ * Grundlage für Export/Import: beim Anlegen entstehen immer neue IDs (SPEC §2).
+ */
+export type QuizContent = {
+  title: string;
+  intro: string;
+  outro: string | null;
+  rounds: {
+    title: string;
+    intro: string;
+    questions: {
+      type: QuestionType;
+      text: string;
+      answer: string;
+      mediaId: string | null;
+      options: { text: string; correct: boolean }[];
+      images: { mediaId: string; answer: string }[];
+    }[];
+  }[];
+};
+
+export const toQuizContent = (tree: QuizTree): QuizContent => ({
+  title: tree.title,
+  intro: tree.intro,
+  outro: tree.outro,
+  rounds: tree.rounds.map((r) => ({
+    title: r.title,
+    intro: r.intro,
+    questions: r.questions.map((q) => ({
+      type: q.type,
+      text: q.text,
+      answer: q.answer,
+      mediaId: q.mediaId,
+      options: q.options.map((o) => ({ text: o.text, correct: o.correct })),
+      images: q.images.map((i) => ({ mediaId: i.mediaId, answer: i.answer })),
+    })),
+  })),
+});

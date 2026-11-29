@@ -19,8 +19,9 @@ Der Nutzer schreibt „ist gemergt, weiter mit Etappe N“. Dann:
 ## Konventionen
 
 - **Migrationen** (`src/storage/migrations.ts`) nur anhängen, nie bestehende ändern. Fragetypen ohne SQL-CHECK – die App validiert.
-- **Neuer Medienverweis** (Tabelle/Spalte mit `media_id`) → in `MEDIA_REFERENCES_SQL` eintragen, sonst löscht `removeUnreferenced()` die Dateien beim nächsten Start. NULL-Werte dort ausschließen.
-- **Neuer Fragetyp** berührt: `quiz/model.ts`, Migration, `quizRepository.ts` (inkl. `duplicateQuestion`), `validateQuiz.ts`, Editor-Komponente + `fieldIds`, `presentation/SlideView.tsx`, `strings/de.ts`.
+- **Neuer Medienverweis** (Tabelle/Spalte mit `media_id`) → in `MEDIA_REFERENCES_SQL` eintragen, sonst löscht `removeUnreferenced()` die Dateien beim nächsten Start. NULL-Werte dort ausschließen. Außerdem in Export/Import (`transfer/quizTransfer.ts`) aufnehmen.
+- **Neuer Fragetyp** berührt: `quiz/model.ts` (inkl. `QuizContent`/`toQuizContent`), Migration, `quizRepository.ts` (inkl. `duplicateQuestion`, `createFromContent`), `validateQuiz.ts`, `transfer/quizTransfer.ts` (`parseManifest`), Editor-Komponente + `fieldIds`, `presentation/SlideView.tsx`, `strings/de.ts`.
+- **Neue Quiz-Daten** (Spalte/Tabelle) müssen in `QuizContent` und damit in den Export. Ändert sich der Aufbau von `quiz.json`, Import älterer Exporte (`schemaVersion` < aktuell) weiter unterstützen.
 - **UI-Texte** nur in `src/strings/de.ts`.
 - **Editor-Felder** über `AutoSaveField` (speichert selbst, löst Neuladen für die Problemliste aus). Sprungziele der Validierung über `quiz/fieldIds.ts`.
 - **Unit-/UI-Tests** laufen gegen echte In-Memory-SQLite (`memoryStorage()` in `src/test/fakeStorage.ts`), nicht gegen Mocks.

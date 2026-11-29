@@ -57,7 +57,7 @@ als falsch, wird zuerst `SPEC.md` angepasst, dann der Code.
 - Frage duplizieren
 - Validierung vor dem Präsentieren mit Problemliste und Sprung zum Feld
 
-## Etappe 8 – Export / Import
+## ✅ Etappe 8 – Export / Import
 
 - Quiz als `.zip` (JSON mit Schema-Version + Medien)
 - Import legt immer eine Kopie mit neuen IDs an

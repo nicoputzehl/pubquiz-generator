@@ -12,6 +12,7 @@ import {
   type QuestionPatch,
   type QuestionType,
   type Quiz,
+  type QuizContent,
   type QuizPatch,
   type QuizSummary,
   type QuizTree,
@@ -197,6 +198,50 @@ export function createQuizRepository(db: Database, deps: { uuid?: () => string; 
         quiz.createdAt,
         quiz.updatedAt,
       ]);
+      return quiz;
+    },
+
+    /**
+     * Legt ein komplettes Quiz in einer Transaktion an – immer mit neuen IDs (Import, SPEC §2).
+     * Die Medien müssen schon existieren; fehlt eines, wird nichts angelegt.
+     * Regeln wie „genau eine richtige Option“ prüft der Aufrufer (Entwürfe dürfen unvollständig sein).
+     */
+    async createFromContent(content: QuizContent): Promise<Quiz> {
+      const ts = now();
+      const quiz: Quiz = { id: uuid(), title: content.title, intro: content.intro, outro: content.outro, createdAt: ts, updatedAt: ts };
+      const stmts: Statement[] = [
+        {
+          sql: 'INSERT INTO quiz (id, title, intro, outro, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+          bind: [quiz.id, quiz.title, quiz.intro, quiz.outro, ts, ts],
+        },
+      ];
+      content.rounds.forEach((r, ri) => {
+        const roundId = uuid();
+        stmts.push({
+          sql: 'INSERT INTO round (id, quiz_id, position, title, intro) VALUES (?, ?, ?, ?, ?)',
+          bind: [roundId, quiz.id, ri, r.title, r.intro],
+        });
+        r.questions.forEach((q, qi) => {
+          const questionId = uuid();
+          stmts.push({
+            sql: 'INSERT INTO question (id, round_id, position, type, text, answer, media_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            bind: [questionId, roundId, qi, q.type, q.text, q.answer, q.mediaId],
+          });
+          q.options.forEach((o, oi) =>
+            stmts.push({
+              sql: 'INSERT INTO question_option (id, question_id, position, text, is_correct) VALUES (?, ?, ?, ?, ?)',
+              bind: [uuid(), questionId, oi, o.text, o.correct ? 1 : 0],
+            }),
+          );
+          q.images.forEach((img, ii) =>
+            stmts.push({
+              sql: 'INSERT INTO question_image (id, question_id, position, media_id, answer) VALUES (?, ?, ?, ?, ?)',
+              bind: [uuid(), questionId, ii, img.mediaId, img.answer],
+            }),
+          );
+        });
+      });
+      await db.batch(stmts);
       return quiz;
     },
 
