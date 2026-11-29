@@ -24,6 +24,8 @@ Stand: 2026-11-29. Ergebnis der Planungsrunde auf Basis von `IDEA.md`.
 - **Metadaten:** SQLite-WASM (offizieller Build) mit OPFS (Origin Private File System).
 - **Medien:** Beim Hinzufügen werden Dateien **in den App-Speicher (OPFS) kopiert**, nicht referenziert.
 - **Persistenz:** `navigator.storage.persist()` anfordern; Status in den Einstellungen anzeigen.
+- **Nur ein Fenster gleichzeitig:** Das VFS `opfs-sahpool` sperrt die Datenbank exklusiv. Ein zweites Fenster/Tab der App zeigt eine verständliche Meldung statt die Daten zu öffnen.
+- **Privates Fenster:** Safari erlaubt dort kein OPFS → Hinweis „nicht unterstützt“.
 
 ### Technisch bestätigt (Storage-Spike, 2026-11-29)
 

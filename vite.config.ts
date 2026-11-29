@@ -39,6 +39,9 @@ export default defineConfig({
       },
     }),
   ],
+  // SQLite-WASM lädt seine .wasm-Datei selbst – nicht vorbündeln (SPEC §2)
+  optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
+  worker: { format: 'es' },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
