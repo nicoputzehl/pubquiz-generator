@@ -118,3 +118,76 @@ describe('QuizRepository', () => {
     expect(after > before).toBe(true);
   });
 });
+
+describe('QuizRepository – Multiple Choice', () => {
+  async function choiceQuestion() {
+    const quiz = await repo.create('Q');
+    const r = await repo.addRound(quiz.id);
+    const q = await repo.addQuestion(r.id, 'choice');
+    const load = async () => (await repo.get(quiz.id))!.rounds[0].questions[0];
+    return { quiz, q, load };
+  }
+
+  it('legt eine MC-Frage mit 2 leeren Optionen an, keine davon richtig', async () => {
+    const { q, load } = await choiceQuestion();
+    expect(q.type).toBe('choice');
+    expect(q.options).toHaveLength(2);
+    expect(await load()).toEqual(q);
+    expect((await load()).options.map((o) => [o.position, o.text, o.correct])).toEqual([
+      [0, '', false],
+      [1, '', false],
+    ]);
+  });
+
+  it('offene Fragen haben keine Optionen', async () => {
+    const quiz = await repo.create('Q');
+    const r = await repo.addRound(quiz.id);
+    expect((await repo.addQuestion(r.id)).options).toEqual([]);
+  });
+
+  it('fügt Optionen bis maximal 6 hinzu', async () => {
+    const { q, load } = await choiceQuestion();
+    for (let i = 0; i < 4; i++) await repo.addOption(q.id);
+    expect((await load()).options.map((o) => o.position)).toEqual([0, 1, 2, 3, 4, 5]);
+    await expect(repo.addOption(q.id)).rejects.toThrow('Höchstens 6 Antwortoptionen möglich.');
+  });
+
+  it('löscht Optionen, aber nie unter 2', async () => {
+    const { q, load } = await choiceQuestion();
+    const extra = await repo.addOption(q.id);
+    await repo.deleteOption(q.options[0].id);
+    expect((await load()).options.map((o) => o.id)).toEqual([q.options[1].id, extra.id]);
+    await expect(repo.deleteOption(extra.id)).rejects.toThrow('Mindestens 2 Antwortoptionen nötig.');
+  });
+
+  it('genau eine Option ist richtig – neues Markieren entmarkiert die alte', async () => {
+    const { q, load } = await choiceQuestion();
+    const c = await repo.addOption(q.id);
+    await repo.setCorrectOption(q.options[0].id);
+    expect((await load()).options.map((o) => o.correct)).toEqual([true, false, false]);
+    await repo.setCorrectOption(c.id);
+    expect((await load()).options.map((o) => o.correct)).toEqual([false, false, true]);
+  });
+
+  it('richtig markieren betrifft nur die eigene Frage', async () => {
+    const { quiz, q } = await choiceQuestion();
+    const other = await repo.addQuestion(q.roundId, 'choice');
+    await repo.setCorrectOption(other.options[0].id);
+    await repo.setCorrectOption(q.options[1].id);
+    const tree = (await repo.get(quiz.id))!;
+    expect(tree.rounds[0].questions.map((x) => x.options.map((o) => o.correct))).toEqual([
+      [false, true],
+      [true, false],
+    ]);
+  });
+
+  it('speichert Optionstexte und löscht Optionen mit der Frage', async () => {
+    const { q, load } = await choiceQuestion();
+    await repo.updateOption(q.options[0].id, { text: 'Paris' });
+    await repo.updateOption(q.options[1].id, { text: 'Lyon' });
+    expect((await load()).options.map((o) => o.text)).toEqual(['Paris', 'Lyon']);
+
+    await repo.deleteQuestion(q.id);
+    expect(await db.query('SELECT COUNT(*) AS n FROM question_option')).toEqual([{ n: 0 }]);
+  });
+});

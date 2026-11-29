@@ -1,18 +1,40 @@
 import type { Database, SqlValue, Statement } from '../storage/types';
-import type {
-  Question,
-  QuestionPatch,
-  Quiz,
-  QuizPatch,
-  QuizSummary,
-  QuizTree,
-  Round,
-  RoundPatch,
+import {
+  MAX_OPTIONS,
+  MIN_OPTIONS,
+  type ChoiceOption,
+  type OptionPatch,
+  type Question,
+  type QuestionPatch,
+  type QuestionType,
+  type Quiz,
+  type QuizPatch,
+  type QuizSummary,
+  type QuizTree,
+  type Round,
+  type RoundPatch,
 } from './model';
 
 type QuizRow = { id: string; title: string; intro: string; outro: string | null; created_at: string; updated_at: string };
 type RoundRow = { id: string; quiz_id: string; position: number; title: string; intro: string };
 type QuestionRow = { id: string; round_id: string; position: number; type: string; text: string; answer: string };
+type OptionRow = { id: string; question_id: string; position: number; text: string; is_correct: number };
+
+/** Verstoß gegen eine Regel aus der Spec (z. B. mehr als 6 Optionen). */
+export class QuizRuleError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'QuizRuleError';
+  }
+}
+
+const toOption = (r: OptionRow): ChoiceOption => ({
+  id: r.id,
+  questionId: r.question_id,
+  position: r.position,
+  text: r.text,
+  correct: r.is_correct === 1,
+});
 
 const toQuiz = (r: QuizRow): Quiz => ({
   id: r.id,
@@ -30,6 +52,7 @@ const toQuestion = (r: QuestionRow): Question => ({
   type: r.type as Question['type'],
   text: r.text,
   answer: r.answer,
+  options: [],
 });
 
 /** Baut `SET a = ?, b = ?` nur aus erlaubten Feldern (Schutz vor beliebigen Spaltennamen). */
@@ -48,6 +71,7 @@ function setClause<P extends object>(patch: P, columns: Record<keyof P, string>)
 const QUIZ_COLUMNS: Record<keyof QuizPatch, string> = { title: 'title', intro: 'intro', outro: 'outro' };
 const ROUND_COLUMNS: Record<keyof RoundPatch, string> = { title: 'title', intro: 'intro' };
 const QUESTION_COLUMNS: Record<keyof QuestionPatch, string> = { text: 'text', answer: 'answer' };
+const OPTION_COLUMNS: Record<keyof OptionPatch, string> = { text: 'text' };
 
 export type QuizRepository = ReturnType<typeof createQuizRepository>;
 
@@ -69,6 +93,28 @@ export function createQuizRepository(db: Database, deps: { uuid?: () => string; 
             (SELECT r.quiz_id FROM round r JOIN question q ON q.round_id = r.id WHERE q.id = ?)`,
     bind: [now(), questionId],
   });
+  const touchQuizOfOption = (optionId: string): Statement => ({
+    sql: `UPDATE quiz SET updated_at = ? WHERE id =
+            (SELECT r.quiz_id FROM round r
+               JOIN question q ON q.round_id = r.id
+               JOIN question_option o ON o.question_id = q.id
+             WHERE o.id = ?)`,
+    bind: [now(), optionId],
+  });
+
+  const insertOption = (questionId: string, position: number): { option: ChoiceOption; stmt: Statement } => {
+    const option: ChoiceOption = { id: uuid(), questionId, position, text: '', correct: false };
+    return {
+      option,
+      stmt: {
+        sql: 'INSERT INTO question_option (id, question_id, position, text, is_correct) VALUES (?, ?, ?, ?, 0)',
+        bind: [option.id, questionId, position, ''],
+      },
+    };
+  };
+
+  const optionCount = async (questionId: string) =>
+    (await db.query<{ n: number }>('SELECT COUNT(*) AS n FROM question_option WHERE question_id = ?', [questionId]))[0].n;
 
   return {
     async list(): Promise<QuizSummary[]> {
@@ -113,6 +159,16 @@ export function createQuizRepository(db: Database, deps: { uuid?: () => string; 
           [id],
         )
       ).map(toQuestion);
+      const options = (
+        await db.query<OptionRow>(
+          `SELECT o.* FROM question_option o
+             JOIN question q ON o.question_id = q.id
+             JOIN round r ON q.round_id = r.id
+           WHERE r.quiz_id = ? ORDER BY o.position, o.id`,
+          [id],
+        )
+      ).map(toOption);
+      for (const q of questions) q.options = options.filter((o) => o.questionId === q.id);
       return {
         ...toQuiz(quizRow),
         rounds: rounds.map((r) => ({ ...r, questions: questions.filter((q) => q.roundId === r.id) })),
@@ -155,17 +211,21 @@ export function createQuizRepository(db: Database, deps: { uuid?: () => string; 
       await db.batch([touchQuizOfRound(id), { sql: 'DELETE FROM round WHERE id = ?', bind: [id] }]);
     },
 
-    async addQuestion(roundId: string): Promise<Question> {
+    /** Legt eine Frage an. Multiple Choice startet mit der Mindestzahl leerer Optionen. */
+    async addQuestion(roundId: string, type: QuestionType = 'open'): Promise<Question> {
       const [{ next }] = await db.query<{ next: number }>(
         'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM question WHERE round_id = ?',
         [roundId],
       );
-      const question: Question = { id: uuid(), roundId, position: next, type: 'open', text: '', answer: '' };
+      const question: Question = { id: uuid(), roundId, position: next, type, text: '', answer: '', options: [] };
+      const optionInserts = type === 'choice' ? Array.from({ length: MIN_OPTIONS }, (_, i) => insertOption(question.id, i)) : [];
+      question.options = optionInserts.map((o) => o.option);
       await db.batch([
         {
           sql: 'INSERT INTO question (id, round_id, position, type, text, answer) VALUES (?, ?, ?, ?, ?, ?)',
           bind: [question.id, roundId, question.position, question.type, question.text, question.answer],
         },
+        ...optionInserts.map((o) => o.stmt),
         touchQuizOfRound(roundId),
       ]);
       return question;
@@ -179,6 +239,48 @@ export function createQuizRepository(db: Database, deps: { uuid?: () => string; 
 
     async deleteQuestion(id: string): Promise<void> {
       await db.batch([touchQuizOfQuestion(id), { sql: 'DELETE FROM question WHERE id = ?', bind: [id] }]);
+    },
+
+    /** Hängt eine leere Option an. Höchstens {@link MAX_OPTIONS}. */
+    async addOption(questionId: string): Promise<ChoiceOption> {
+      if ((await optionCount(questionId)) >= MAX_OPTIONS) {
+        throw new QuizRuleError(`Höchstens ${MAX_OPTIONS} Antwortoptionen möglich.`);
+      }
+      const [{ next }] = await db.query<{ next: number }>(
+        'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM question_option WHERE question_id = ?',
+        [questionId],
+      );
+      const { option, stmt } = insertOption(questionId, next);
+      await db.batch([stmt, touchQuizOfQuestion(questionId)]);
+      return option;
+    },
+
+    async updateOption(id: string, patch: OptionPatch): Promise<void> {
+      const set = setClause(patch, OPTION_COLUMNS);
+      if (!set.sql) return;
+      await db.batch([{ sql: `UPDATE question_option SET ${set.sql} WHERE id = ?`, bind: [...set.values, id] }, touchQuizOfOption(id)]);
+    },
+
+    /** Markiert genau diese Option als richtig – alle anderen der Frage werden falsch (eine Transaktion). */
+    async setCorrectOption(optionId: string): Promise<void> {
+      await db.batch([
+        {
+          sql: `UPDATE question_option SET is_correct = (id = ?)
+                WHERE question_id = (SELECT question_id FROM question_option WHERE id = ?)`,
+          bind: [optionId, optionId],
+        },
+        touchQuizOfOption(optionId),
+      ]);
+    },
+
+    /** Entfernt eine Option. Mindestens {@link MIN_OPTIONS} bleiben erhalten. */
+    async deleteOption(id: string): Promise<void> {
+      const [row] = await db.query<{ question_id: string }>('SELECT question_id FROM question_option WHERE id = ?', [id]);
+      if (!row) return;
+      if ((await optionCount(row.question_id)) <= MIN_OPTIONS) {
+        throw new QuizRuleError(`Mindestens ${MIN_OPTIONS} Antwortoptionen nötig.`);
+      }
+      await db.batch([touchQuizOfOption(id), { sql: 'DELETE FROM question_option WHERE id = ?', bind: [id] }]);
     },
   };
 }

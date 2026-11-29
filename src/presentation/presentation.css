@@ -76,6 +76,74 @@
   overflow-wrap: anywhere;
 }
 
+.slide__question--compact {
+  font-size: 6cqh;
+}
+
+/* Multiple Choice */
+.choices {
+  display: grid;
+  gap: 2.5cqh;
+  margin: auto 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choices--grid {
+  grid-template-columns: 1fr 1fr;
+}
+
+.choice {
+  display: flex;
+  gap: 2.5cqh;
+  align-items: center;
+  padding: 2cqh 3cqh;
+  border: 0.4cqh solid transparent;
+  border-radius: 1.5cqh;
+  background: rgb(255 255 255 / 0.06);
+  font-size: 5cqh;
+  font-weight: 600;
+  transition:
+    opacity 200ms ease,
+    background-color 200ms ease;
+}
+
+.choice__letter {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 7cqh;
+  height: 7cqh;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-size: 4cqh;
+  font-weight: 700;
+}
+
+.choice__text {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.choice__mark {
+  font-size: 5cqh;
+  color: var(--color-correct);
+}
+
+.choice--correct {
+  border-color: var(--color-correct);
+  background: rgb(60 196 124 / 0.18);
+}
+
+.choice--correct .choice__letter {
+  background: var(--color-correct);
+}
+
+.choice--wrong {
+  opacity: 0.3;
+}
+
 .slide__answer {
   display: flex;
   flex-direction: column;

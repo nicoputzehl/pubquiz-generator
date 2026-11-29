@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { StorageProvider, useStorage } from './StorageProvider';
 import { StorageError } from './types';
 import { fakeStorage } from '../test/fakeStorage';
+import { LATEST_SCHEMA_VERSION } from './migrations';
 
 function Probe() {
   const { info } = useStorage();
@@ -17,7 +18,7 @@ describe('StorageProvider', () => {
       </StorageProvider>,
     );
     expect(screen.getByText('Speicher wird geöffnet …')).toBeInTheDocument();
-    expect(await screen.findByText('Schema 2')).toBeInTheDocument();
+    expect(await screen.findByText(`Schema ${LATEST_SCHEMA_VERSION}`)).toBeInTheDocument();
   });
 
   it('erklärt, wenn die App schon in einem anderen Fenster offen ist', async () => {

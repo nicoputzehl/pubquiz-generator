@@ -5,6 +5,7 @@ import { SettingsPage } from './SettingsPage';
 import { StorageProvider } from '../storage/StorageProvider';
 import { fakeStorage } from '../test/fakeStorage';
 import type { PersistenceStatus } from '../storage/persistence';
+import { LATEST_SCHEMA_VERSION } from '../storage/migrations';
 
 function renderPage(status: PersistenceStatus, request = vi.fn(async () => true)) {
   let current = status;
@@ -30,7 +31,7 @@ describe('SettingsPage', () => {
     expect(await screen.findByText('2,0 KB von 1,0 GB belegt')).toBeInTheDocument();
     expect(screen.getByTestId('persist-status')).toHaveTextContent('Daten werden dauerhaft gespeichert.');
     expect(screen.getByTestId('media-totals')).toHaveTextContent('2 Mediendateien (1,5 KB)');
-    expect(screen.getByTestId('db-info')).toHaveTextContent('SQLite 3.54.1 · Schema-Version 2');
+    expect(screen.getByTestId('db-info')).toHaveTextContent(`SQLite 3.54.1 · Schema-Version ${LATEST_SCHEMA_VERSION}`);
   });
 
   it('bietet bei nicht dauerhaftem Speicher eine erneute Anfrage an', async () => {

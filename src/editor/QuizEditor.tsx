@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { QuizTree, RoundWithQuestions } from '../quiz/model';
+import type { QuestionType, QuizTree, RoundWithQuestions } from '../quiz/model';
+import { ChoiceOptionsEditor } from './ChoiceOptionsEditor';
 import { href } from '../router';
 import { useStorage } from '../storage/StorageProvider';
 import { t } from '../strings/de';
@@ -99,8 +100,8 @@ function RoundEditor({
 }) {
   const { quizzes } = useStorage();
 
-  async function addQuestion() {
-    const q = await quizzes.addQuestion(round.id);
+  async function addQuestion(type: QuestionType) {
+    const q = await quizzes.addQuestion(round.id, type);
     onFocusNew(q.id);
     await onChanged();
   }
@@ -144,7 +145,9 @@ function RoundEditor({
         {round.questions.map((q, qi) => (
           <li key={q.id} className="question" aria-label={t.quiz.questionHeading(qi + 1)}>
             <div className="toolbar">
-              <h4>{t.quiz.questionHeading(qi + 1)}</h4>
+              <h4>
+                {t.quiz.questionHeading(qi + 1)} <span className="badge">{t.quiz.questionType[q.type]}</span>
+              </h4>
               <button className="button button--danger button--small" onClick={() => removeQuestion(q.id, qi + 1)}>
                 {t.quiz.deleteQuestion}
               </button>
@@ -156,13 +159,26 @@ function RoundEditor({
               autoFocus={focusId === q.id}
               onSave={(text) => quizzes.updateQuestion(q.id, { text })}
             />
-            <AutoSaveField label={t.quiz.questionAnswer} value={q.answer} onSave={(answer) => quizzes.updateQuestion(q.id, { answer })} />
+            {q.type === 'choice' ? (
+              <ChoiceOptionsEditor question={q} onChanged={onChanged} />
+            ) : (
+              <AutoSaveField
+                label={t.quiz.questionAnswer}
+                value={q.answer}
+                onSave={(answer) => quizzes.updateQuestion(q.id, { answer })}
+              />
+            )}
           </li>
         ))}
       </ol>
-      <button className="button" onClick={addQuestion}>
-        {t.quiz.addQuestion}
-      </button>
+      <div className="button-row">
+        <button className="button" onClick={() => addQuestion('open')}>
+          {t.quiz.addQuestion}
+        </button>
+        <button className="button" onClick={() => addQuestion('choice')}>
+          {t.quiz.addChoiceQuestion}
+        </button>
+      </div>
     </article>
   );
 }

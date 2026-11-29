@@ -93,3 +93,64 @@ describe('QuizEditor', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Dieses Quiz gibt es nicht (mehr).');
   });
 });
+
+describe('QuizEditor – Multiple Choice', () => {
+  async function setupChoice() {
+    const ctx = await setup(async (s, quizId) => {
+      await s.quizzes.addRound(quizId, 'A');
+    });
+    const round = await screen.findByRole('article', { name: 'Runde 1' });
+    await userEvent.click(within(round).getByRole('button', { name: '+ Multiple Choice' }));
+    const question = await within(round).findByRole('listitem', { name: 'Frage 1' });
+    const load = async () => (await ctx.tree())!.rounds[0].questions[0];
+    return { ...ctx, question, load };
+  }
+
+  it('legt eine MC-Frage mit 2 Optionen an, ohne Textantwort, mit Hinweis auf fehlende richtige Option', async () => {
+    const { question } = await setupChoice();
+    expect(within(question).getByText('Multiple Choice')).toBeInTheDocument();
+    expect(within(question).getByLabelText('Option a')).toBeInTheDocument();
+    expect(within(question).getByLabelText('Option b')).toBeInTheDocument();
+    expect(within(question).queryByLabelText('Antwort')).not.toBeInTheDocument();
+    expect(within(question).getByRole('status')).toHaveTextContent('Noch keine richtige Option markiert.');
+  });
+
+  it('speichert Optionstexte und die richtige Option', async () => {
+    const { question, load } = await setupChoice();
+    await userEvent.type(within(question).getByLabelText('Frage'), 'Hauptstadt von Frankreich?');
+    await userEvent.type(within(question).getByLabelText('Option a'), 'Lyon');
+    await userEvent.type(within(question).getByLabelText('Option b'), 'Paris');
+    await userEvent.tab();
+    await userEvent.click(within(question).getByRole('radio', { name: 'Option b ist richtig' }));
+
+    await waitFor(async () => {
+      const q = await load();
+      expect(q.text).toBe('Hauptstadt von Frankreich?');
+      expect(q.options.map((o) => [o.text, o.correct])).toEqual([
+        ['Lyon', false],
+        ['Paris', true],
+      ]);
+    });
+    expect(within(question).getByRole('radio', { name: 'Option b ist richtig' })).toBeChecked();
+    expect(within(question).queryByRole('status')).not.toBeInTheDocument();
+
+    // Umentscheiden: nur eine bleibt richtig
+    await userEvent.click(within(question).getByRole('radio', { name: 'Option a ist richtig' }));
+    await waitFor(async () => expect((await load()).options.map((o) => o.correct)).toEqual([true, false]));
+  });
+
+  it('erlaubt 2 bis 6 Optionen', async () => {
+    const { question, load } = await setupChoice();
+    const add = within(question).getByRole('button', { name: '+ Option' });
+    expect(within(question).getByRole('button', { name: 'Option a löschen' })).toBeDisabled();
+
+    for (let i = 0; i < 4; i++) await userEvent.click(add);
+    await waitFor(async () => expect((await load()).options).toHaveLength(6));
+    expect(within(question).getByLabelText('Option f')).toHaveFocus();
+    expect(add).toBeDisabled();
+
+    await userEvent.click(within(question).getByRole('button', { name: 'Option c löschen' }));
+    await waitFor(async () => expect((await load()).options).toHaveLength(5));
+    expect(add).toBeEnabled();
+  });
+});
