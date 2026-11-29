@@ -1,5 +1,8 @@
-/** Fragetypen. Weitere (Video, Sound) folgen in späteren Etappen. */
-export type QuestionType = 'open' | 'choice' | 'image';
+/** Fragetypen (SPEC §4). */
+export type QuestionType = 'open' | 'choice' | 'image' | 'video' | 'sound';
+
+/** Fragetypen mit genau einem Medium (`Question.mediaId`). */
+export const isMediaQuestion = (type: QuestionType): type is 'video' | 'sound' => type === 'video' || type === 'sound';
 
 /** Multiple Choice: 2–6 Optionen, genau eine richtig (SPEC §4). */
 export const MIN_OPTIONS = 2;
@@ -7,7 +10,6 @@ export const MAX_OPTIONS = 6;
 
 /** Bildfrage: 1–6 Bilder (SPEC §4). */
 export const MAX_IMAGES = 6;
-export const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
 
 export type QuestionImage = {
   id: string;
@@ -52,8 +54,10 @@ export type Question = {
   position: number;
   type: QuestionType;
   text: string;
-  /** Textantwort (offene Frage). Bei Multiple Choice ungenutzt – die richtige Option ist die Antwort. */
+  /** Textantwort (offene Frage, Video, Sound). Bei Multiple Choice ungenutzt – die richtige Option ist die Antwort. */
   answer: string;
+  /** Video- bzw. Audiodatei bei Video-/Soundfragen, sonst `null`. */
+  mediaId: string | null;
   /** Nur bei Multiple Choice befüllt, in Reihenfolge. */
   options: ChoiceOption[];
   /** Nur bei Bildfragen befüllt, in Reihenfolge. */

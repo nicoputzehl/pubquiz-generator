@@ -14,6 +14,8 @@ npm run check        # Typecheck + Unit + Build + E2E
 
 Einmalig für E2E: `npx playwright install chromium webkit`.
 
+Testmedien für die E2E-Tests (`e2e/media/`) erzeugt `node scripts/make-media-fixtures.mjs` neu (ohne ffmpeg).
+
 ## Deployment
 
 Push auf `main` → GitHub Action testet, baut und deployt auf GitHub Pages

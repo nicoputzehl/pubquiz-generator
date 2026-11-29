@@ -1,4 +1,6 @@
+import type { MutableRefObject } from 'react';
 import { Markdown } from '../markdown/Markdown';
+import { SlidePlayer, type MediaControls } from './SlidePlayer';
 import { optionLetter } from '../quiz/model';
 import { useMediaUrl } from '../storage/mediaUrl';
 import { t } from '../strings/de';
@@ -11,7 +13,14 @@ function SlideImage({ mediaId, alt }: { mediaId: string; alt: string }) {
 }
 
 /** Rendert eine Folie. Layout und Schriftgrößen kommen aus presentation.css (16:9-Bühne). */
-export function SlideView({ slide }: { slide: Slide }) {
+export function SlideView({
+  slide,
+  mediaControls,
+}: {
+  slide: Slide;
+  /** Steuerung des Players auf Video-/Sound-Folien (Tastatur in der Präsentation). */
+  mediaControls?: MutableRefObject<MediaControls | null>;
+}) {
   switch (slide.kind) {
     case 'start':
       return (
@@ -51,6 +60,24 @@ export function SlideView({ slide }: { slide: Slide }) {
     case 'answer': {
       const revealed = slide.kind === 'answer' && slide.revealed;
       const { question } = slide;
+      if (question.type === 'video' || question.type === 'sound')
+        return (
+          <div className="slide slide--media">
+            <p className="slide__kicker">{questionHeader(slide)}</p>
+            {question.text.trim() && <p className="slide__question slide__question--compact">{question.text}</p>}
+            {/* key: nie ein Element zwischen zwei Fragen teilen → Wiedergabe stoppt beim Fragenwechsel */}
+            <SlidePlayer key={question.id} kind={question.type} mediaId={question.mediaId} controlsRef={mediaControls} />
+            {/* Platz immer reserviert → Player springt beim Aufdecken nicht */}
+            <div
+              className={`slide__answer slide__answer--compact${revealed ? '' : ' slide__answer--hidden'}`}
+              data-testid={revealed ? 'answer' : undefined}
+              aria-hidden={!revealed}
+            >
+              <span className="slide__answer-label">{t.presentation.answer}</span>
+              <span>{revealed ? question.answer : ' '}</span>
+            </div>
+          </div>
+        );
       if (question.type === 'image') {
         const labelled = question.images.length >= 2; // a, b, … erst ab 2 Bildern (SPEC §4)
         return (

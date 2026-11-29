@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { QuestionType, QuizTree, RoundWithQuestions } from '../quiz/model';
 import { ChoiceOptionsEditor } from './ChoiceOptionsEditor';
 import { ImageQuestionEditor } from './ImageQuestionEditor';
+import { MediaQuestionEditor } from './MediaQuestionEditor';
 import { href } from '../router';
 import { useStorage } from '../storage/StorageProvider';
 import { t } from '../strings/de';
@@ -166,6 +167,8 @@ function RoundEditor({
               <ChoiceOptionsEditor question={q} onChanged={onChanged} />
             ) : q.type === 'image' ? (
               <ImageQuestionEditor question={q} onChanged={onChanged} />
+            ) : q.type === 'video' || q.type === 'sound' ? (
+              <MediaQuestionEditor question={q as typeof q & { type: 'video' | 'sound' }} onChanged={onChanged} />
             ) : (
               <AutoSaveField
                 label={t.quiz.questionAnswer}
@@ -185,6 +188,12 @@ function RoundEditor({
         </button>
         <button className="button" onClick={() => addQuestion('image')}>
           {t.quiz.addImageQuestion}
+        </button>
+        <button className="button" onClick={() => addQuestion('video')}>
+          {t.quiz.addVideoQuestion}
+        </button>
+        <button className="button" onClick={() => addQuestion('sound')}>
+          {t.quiz.addSoundQuestion}
         </button>
       </div>
     </article>

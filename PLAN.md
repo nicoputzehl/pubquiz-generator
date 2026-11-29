@@ -45,7 +45,7 @@ als falsch, wird zuerst `SPEC.md` angepasst, dann der Code.
 - 1–6 Bilder, Raster, ab 2 Bildern Beschriftung a, b, c, …
 - Pflicht-Antwort pro Bild; Auflösung zeigt Antwort unter jedem Bild
 
-## Etappe 6 – Video- & Soundfrage
+## ✅ Etappe 6 – Video- & Soundfrage
 
 - Ein Medium pro Frage, manueller Start (Klick/Leertaste), wiederholbar
 - Auflösung: Medium erneut abspielbar, Antwort darunter

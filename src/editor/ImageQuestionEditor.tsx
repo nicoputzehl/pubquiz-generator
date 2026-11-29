@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { IMAGE_MIME_TYPES, MAX_IMAGES, optionLetter, type Question, type QuestionImage } from '../quiz/model';
+import { acceptAttribute, normalizeMediaFile } from '../quiz/mediaFormats';
+import { MAX_IMAGES, optionLetter, type Question, type QuestionImage } from '../quiz/model';
 import { releaseMediaUrl, useMediaUrl } from '../storage/mediaUrl';
 import { useStorage } from '../storage/StorageProvider';
 import { t } from '../strings/de';
 import { AutoSaveField } from './AutoSaveField';
-
-const isImage = (f: File) => (IMAGE_MIME_TYPES as readonly string[]).includes(f.type);
 
 /** Bilder einer Bildfrage: hochladen (1–6), Antwort pro Bild, entfernen. */
 export function ImageQuestionEditor({ question, onChanged }: { question: Question; onChanged: () => Promise<void> }) {
@@ -20,11 +19,12 @@ export function ImageQuestionEditor({ question, onChanged }: { question: Questio
     const files = [...(list ?? [])];
     if (files.length === 0) return;
     const problems: string[] = [];
-    let accepted = files.filter((f) => {
-      if (isImage(f)) return true;
-      problems.push(t.quiz.imageWrongType(f.name));
-      return false;
-    });
+    let accepted: File[] = [];
+    for (const f of files) {
+      const normalized = normalizeMediaFile('image', f);
+      if (normalized) accepted.push(normalized);
+      else problems.push(t.quiz.imageWrongType(f.name));
+    }
     if (accepted.length > free) {
       problems.push(t.quiz.imageTooMany(MAX_IMAGES));
       accepted = accepted.slice(0, Math.max(0, free));
@@ -79,7 +79,7 @@ export function ImageQuestionEditor({ question, onChanged }: { question: Questio
           className="visually-hidden"
           type="file"
           multiple
-          accept={IMAGE_MIME_TYPES.join(',')}
+          accept={acceptAttribute('image')}
           disabled={free <= 0 || busy}
           onChange={(e) => {
             void onFiles(e.target.files);

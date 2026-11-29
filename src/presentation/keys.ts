@@ -1,5 +1,5 @@
 /** Was eine Taste in der Präsentation auslöst. Presenter-Clicker senden meist PageUp/PageDown. */
-export type KeyAction = 'next' | 'prev' | 'first' | 'last' | 'jumpList' | 'fullscreen';
+export type KeyAction = 'next' | 'prev' | 'first' | 'last' | 'jumpList' | 'fullscreen' | 'toggleMedia' | 'restartMedia';
 
 export function keyAction(e: Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'metaKey'>): KeyAction | null {
   if (e.altKey || e.ctrlKey || e.metaKey) return null; // Browser-/System-Kürzel nicht abfangen
@@ -7,9 +7,16 @@ export function keyAction(e: Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 
     case 'ArrowRight':
     case 'ArrowDown':
     case 'PageDown':
-    case ' ':
     case 'Enter':
       return 'next';
+    // Leertaste: auf Video-/Sound-Folien abspielen/pausieren, sonst weiter (siehe Presentation)
+    case ' ':
+    case 'p':
+    case 'P':
+      return 'toggleMedia';
+    case 'r':
+    case 'R':
+      return 'restartMedia';
     case 'ArrowLeft':
     case 'ArrowUp':
     case 'PageUp':

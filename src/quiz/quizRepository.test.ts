@@ -182,6 +182,48 @@ describe('QuizRepository – Bildfrage', () => {
   });
 });
 
+describe('QuizRepository – Video- und Soundfrage', () => {
+  const media = async (id: string) =>
+    db.run('INSERT INTO media (id, path, mime, size, original_name, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+      id,
+      `media/${id}`,
+      'video/mp4',
+      1,
+      `${id}.mp4`,
+      '2026-11-29T00:00:00Z',
+    ]);
+
+  it.each(['video', 'sound'] as const)('%s: startet ohne Medium, Medium setzen, ersetzen und entfernen', async (type) => {
+    const quiz = await repo.create('Q');
+    const q = await repo.addQuestion((await repo.addRound(quiz.id)).id, type);
+    const load = async () => (await repo.get(quiz.id))!.rounds[0].questions[0];
+    expect(q).toMatchObject({ type, mediaId: null });
+
+    await media('m1');
+    await media('m2');
+    await repo.setQuestionMedia(q.id, 'm1');
+    expect((await load()).mediaId).toBe('m1');
+    await repo.setQuestionMedia(q.id, 'm2');
+    expect((await load()).mediaId).toBe('m2');
+    await repo.setQuestionMedia(q.id, null);
+    expect((await load()).mediaId).toBeNull();
+  });
+
+  it('nur Video-/Soundfragen haben ein eigenes Medium', async () => {
+    const quiz = await repo.create('Q');
+    const q = await repo.addQuestion((await repo.addRound(quiz.id)).id, 'open');
+    await media('m1');
+    await expect(repo.setQuestionMedia(q.id, 'm1')).rejects.toThrow('Nur Video- und Soundfragen');
+    expect(q.mediaId).toBeNull();
+  });
+
+  it('verweigert unbekannte Medien (Fremdschlüssel)', async () => {
+    const quiz = await repo.create('Q');
+    const q = await repo.addQuestion((await repo.addRound(quiz.id)).id, 'video');
+    await expect(repo.setQuestionMedia(q.id, 'gibts-nicht')).rejects.toThrow();
+  });
+});
+
 describe('QuizRepository – Multiple Choice', () => {
   async function choiceQuestion() {
     const quiz = await repo.create('Q');

@@ -96,13 +96,26 @@ export const migrations: Migration[] = [
       CREATE INDEX image_by_media ON question_image (media_id);
     `,
   },
+  {
+    version: 5,
+    name: 'question-media',
+    // Ein Medium pro Video-/Soundfrage (SPEC §4). NULL bei allen anderen Fragetypen.
+    sql: `
+      ALTER TABLE question ADD COLUMN media_id TEXT REFERENCES media(id);
+      CREATE INDEX question_by_media ON question (media_id);
+    `,
+  },
 ];
 
 /**
- * Alle Stellen, die auf Medien verweisen. Neue Medien-Verweise (Video, Sound, …)
- * hier ergänzen, sonst räumt removeUnreferenced() sie weg.
+ * Alle Stellen, die auf Medien verweisen. Neue Medien-Verweise hier ergänzen,
+ * sonst räumt removeUnreferenced() sie weg.
+ * Achtung: NULL-Werte ausschließen – `x NOT IN (…, NULL)` ist in SQL nie wahr.
  */
-export const MEDIA_REFERENCES_SQL = 'SELECT media_id FROM question_image';
+export const MEDIA_REFERENCES_SQL = `
+  SELECT media_id FROM question_image
+  UNION
+  SELECT media_id FROM question WHERE media_id IS NOT NULL`;
 
 export const LATEST_SCHEMA_VERSION = migrations[migrations.length - 1].version;
 
