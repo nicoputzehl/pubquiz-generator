@@ -6,8 +6,10 @@ Stand: 2026-11-29. Ergebnis der Planungsrunde auf Basis von `IDEA.md`.
 
 - **Zielplattform:** nur Desktop – macOS und Windows.
 - **App-Form:** installierbare **PWA** (Progressive Web App), läuft nach der Installation komplett offline.
-  - Primär unterstützt: Chrome und Edge („App installieren“).
-  - Safari auf macOS („Zum Dock hinzufügen“): best effort.
+  - Primär unterstützt: Chromium-Browser – Chrome, Edge, Brave („App installieren“).
+    - Brave: für die App-Domain darf „Daten beim Beenden löschen“ nicht aktiv sein, sonst gehen Quiz-Daten verloren.
+  - Safari auf macOS („Zum Dock hinzufügen“): unterstützt (Installation und `persist()` im Storage-Spike bestätigt).
+    - Eine installierte Safari-App hat einen eigenen, vom normalen Safari-Tab getrennten Speicher – immer die installierte App nutzen.
 - **Stack:** React + TypeScript + Vite, `vite-plugin-pwa` (Service Worker, Offline-Caching).
   - Kein React Native / Expo (keine Mobile-Zielplattform).
 - **Hosting:** statisch auf GitHub Pages, Deployment per GitHub Action.
@@ -21,6 +23,17 @@ Stand: 2026-11-29. Ergebnis der Planungsrunde auf Basis von `IDEA.md`.
 - **Metadaten:** SQLite-WASM (offizieller Build) mit OPFS (Origin Private File System).
 - **Medien:** Beim Hinzufügen werden Dateien **in den App-Speicher (OPFS) kopiert**, nicht referenziert.
 - **Persistenz:** `navigator.storage.persist()` anfordern; Status in den Einstellungen anzeigen.
+
+### Technisch bestätigt (Storage-Spike, 2026-11-29)
+
+Prototyp auf Branch `worktree-prototype-storage` (`prototypes/storage-spike/`).
+
+- SQLite-WASM (`@sqlite.org/sqlite-wasm`) läuft in einem **Web Worker** mit dem VFS **`opfs-sahpool`** – benötigt keine COOP/COEP-Header (wichtig für GitHub Pages).
+- Medien werden per Stream (`file.stream().pipeTo(handle.createWritable())`) nach OPFS kopiert, ohne die Datei in den RAM zu laden; 100 MB in ~0,1 s.
+- Wiedergabe: `getFile()` aus OPFS → `URL.createObjectURL()` → `<video>`/`<audio>`/`<img>`.
+- Vite: `optimizeDeps.exclude: ['@sqlite.org/sqlite-wasm']`, `worker.format: 'es'`; Workbox muss `*.wasm` precachen.
+- Bestätigt in Chromium und WebKit: Init, Schreiben, Persistenz über Reload; Offline-Start in Chromium; Installation + `persist()` in Safari.
+- Angenommen, nicht explizit gemessen: flüssige Wiedergabe sehr großer Videos (500 MB+) und Offline-Start der installierten Safari-App.
 - **Datenmodell export-freundlich:**
   - UUIDs als IDs
   - relative Medienpfade
