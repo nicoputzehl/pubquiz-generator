@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { QuestionType, QuizTree, RoundWithQuestions } from '../quiz/model';
 import { ChoiceOptionsEditor } from './ChoiceOptionsEditor';
+import { ImageQuestionEditor } from './ImageQuestionEditor';
 import { href } from '../router';
 import { useStorage } from '../storage/StorageProvider';
 import { t } from '../strings/de';
@@ -98,7 +99,7 @@ function RoundEditor({
   onFocusNew: (id: string) => void;
   onChanged: () => Promise<void>;
 }) {
-  const { quizzes } = useStorage();
+  const { quizzes, media } = useStorage();
 
   async function addQuestion(type: QuestionType) {
     const q = await quizzes.addQuestion(round.id, type);
@@ -109,12 +110,14 @@ function RoundEditor({
   async function removeRound() {
     if (!window.confirm(t.quiz.confirmDeleteRound(number))) return;
     await quizzes.deleteRound(round.id);
+    await media.removeUnreferenced();
     await onChanged();
   }
 
   async function removeQuestion(questionId: string, n: number) {
     if (!window.confirm(t.quiz.confirmDeleteQuestion(n))) return;
     await quizzes.deleteQuestion(questionId);
+    await media.removeUnreferenced();
     await onChanged();
   }
 
@@ -161,6 +164,8 @@ function RoundEditor({
             />
             {q.type === 'choice' ? (
               <ChoiceOptionsEditor question={q} onChanged={onChanged} />
+            ) : q.type === 'image' ? (
+              <ImageQuestionEditor question={q} onChanged={onChanged} />
             ) : (
               <AutoSaveField
                 label={t.quiz.questionAnswer}
@@ -177,6 +182,9 @@ function RoundEditor({
         </button>
         <button className="button" onClick={() => addQuestion('choice')}>
           {t.quiz.addChoiceQuestion}
+        </button>
+        <button className="button" onClick={() => addQuestion('image')}>
+          {t.quiz.addImageQuestion}
         </button>
       </div>
     </article>

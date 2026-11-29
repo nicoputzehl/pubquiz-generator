@@ -33,6 +33,9 @@ export function openBrowserStorage(): Promise<Storage> {
   browserStorage ??= (async () => {
     const { db, info } = await startWorkerDatabase();
     const storage = createStorage(db, info, createOpfsMediaStore());
+    // Verwaiste Medien (z. B. nach Absturz mitten im Upload) aufräumen – bevor die App
+    // bedienbar ist, damit kein gerade hochgeladenes Bild erwischt wird.
+    await storage.media.removeUnreferenced().catch(() => 0);
     void requestPersistence().catch(() => {});
     if (import.meta.env.VITE_E2E) (window as unknown as { __storage: Storage }).__storage = storage;
     return storage;

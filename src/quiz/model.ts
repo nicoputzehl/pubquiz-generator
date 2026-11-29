@@ -1,9 +1,22 @@
-/** Fragetypen. Weitere (Bild, Video, Sound) folgen in späteren Etappen. */
-export type QuestionType = 'open' | 'choice';
+/** Fragetypen. Weitere (Video, Sound) folgen in späteren Etappen. */
+export type QuestionType = 'open' | 'choice' | 'image';
 
 /** Multiple Choice: 2–6 Optionen, genau eine richtig (SPEC §4). */
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 6;
+
+/** Bildfrage: 1–6 Bilder (SPEC §4). */
+export const MAX_IMAGES = 6;
+export const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
+
+export type QuestionImage = {
+  id: string;
+  questionId: string;
+  position: number;
+  mediaId: string;
+  /** Pflicht-Antwort zu diesem Bild (SPEC §4). */
+  answer: string;
+};
 
 export type Quiz = {
   id: string;
@@ -43,6 +56,8 @@ export type Question = {
   answer: string;
   /** Nur bei Multiple Choice befüllt, in Reihenfolge. */
   options: ChoiceOption[];
+  /** Nur bei Bildfragen befüllt, in Reihenfolge. */
+  images: QuestionImage[];
 };
 
 export type RoundWithQuestions = Round & { questions: Question[] };
@@ -60,6 +75,7 @@ export type QuizPatch = Partial<Pick<Quiz, 'title' | 'intro' | 'outro'>>;
 export type RoundPatch = Partial<Pick<Round, 'title' | 'intro'>>;
 export type QuestionPatch = Partial<Pick<Question, 'text' | 'answer'>>;
 export type OptionPatch = Partial<Pick<ChoiceOption, 'text'>>;
+export type ImagePatch = Partial<Pick<QuestionImage, 'answer'>>;
 
 /** a, b, c, … für Optionen und Bilder (SPEC §4). */
 export const optionLetter = (index: number) => String.fromCharCode(97 + index);

@@ -1,3 +1,4 @@
+import { MEDIA_REFERENCES_SQL } from './migrations';
 import type { MediaStore } from './mediaStore';
 import type { Database } from './types';
 
@@ -90,6 +91,19 @@ export function createMediaRepository(
       if (!media) return;
       await db.run('DELETE FROM media WHERE id = ?', [id]);
       await store.remove(media.path);
+    },
+
+    /**
+     * Löscht Medien, auf die nichts mehr verweist (z. B. nach Löschen einer Frage).
+     * Gibt die Anzahl entfernter Medien zurück.
+     */
+    async removeUnreferenced(): Promise<number> {
+      const orphans = await db.query<MediaRow>(`SELECT * FROM media WHERE id NOT IN (${MEDIA_REFERENCES_SQL})`);
+      for (const row of orphans) {
+        await db.run('DELETE FROM media WHERE id = ?', [row.id]);
+        await store.remove(row.path).catch(() => {});
+      }
+      return orphans.length;
     },
 
     async totals(): Promise<{ count: number; bytes: number }> {

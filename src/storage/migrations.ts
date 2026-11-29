@@ -78,7 +78,31 @@ export const migrations: Migration[] = [
       CREATE INDEX option_by_question ON question_option (question_id, position);
     `,
   },
+  {
+    version: 4,
+    name: 'question-image',
+    // Bilder einer Bildfrage (1–6, SPEC §4), je mit eigener Antwort.
+    // media_id ohne Kaskade: ein Medium kann nicht gelöscht werden, solange es benutzt wird.
+    // Verwaiste Medien räumt MediaRepository.removeUnreferenced() auf.
+    sql: `
+      CREATE TABLE question_image (
+        id          TEXT PRIMARY KEY,
+        question_id TEXT NOT NULL REFERENCES question(id) ON DELETE CASCADE,
+        position    INTEGER NOT NULL,
+        media_id    TEXT NOT NULL REFERENCES media(id),
+        answer      TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX image_by_question ON question_image (question_id, position);
+      CREATE INDEX image_by_media ON question_image (media_id);
+    `,
+  },
 ];
+
+/**
+ * Alle Stellen, die auf Medien verweisen. Neue Medien-Verweise (Video, Sound, …)
+ * hier ergänzen, sonst räumt removeUnreferenced() sie weg.
+ */
+export const MEDIA_REFERENCES_SQL = 'SELECT media_id FROM question_image';
 
 export const LATEST_SCHEMA_VERSION = migrations[migrations.length - 1].version;
 

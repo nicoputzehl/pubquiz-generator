@@ -5,7 +5,7 @@ import { useStorage } from '../storage/StorageProvider';
 import { t } from '../strings/de';
 
 export function HomePage() {
-  const { quizzes } = useStorage();
+  const { quizzes, media } = useStorage();
   const [list, setList] = useState<QuizSummary[] | null>(null);
 
   const reload = useCallback(async () => setList(await quizzes.list()), [quizzes]);
@@ -21,6 +21,7 @@ export function HomePage() {
   async function remove(q: QuizSummary) {
     if (!window.confirm(t.home.confirmDelete(q.title || t.quiz.untitled))) return;
     await quizzes.deleteQuiz(q.id);
+    await media.removeUnreferenced();
     await reload();
   }
 

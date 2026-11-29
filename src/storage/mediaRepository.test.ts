@@ -4,6 +4,7 @@ import { createMediaRepository, type MediaRepository } from './mediaRepository';
 import { createMemoryMediaStore, type MediaStore } from './mediaStore';
 import { createMemoryDatabase } from './memoryDatabase';
 import type { Database } from './types';
+import { createQuizRepository } from '../quiz/quizRepository';
 
 let db: Database;
 let store: ReturnType<typeof createMemoryMediaStore>;
@@ -66,6 +67,36 @@ describe('MediaRepository', () => {
     const r = createMediaRepository(brokenDb, store, fixedDeps);
     await expect(r.add(file())).rejects.toThrow('DB kaputt');
     expect(store.paths()).toEqual([]);
+  });
+
+  it('räumt Medien ohne Verweis weg, benutzte bleiben', async () => {
+    const quizzes = createQuizRepository(db);
+    const quiz = await quizzes.create('Q');
+    const round = await quizzes.addRound(quiz.id);
+    const q = await quizzes.addQuestion(round.id, 'image');
+    const used = await repo.add(file('used.png'));
+    const orphan = await repo.add(file('orphan.png'));
+    await quizzes.addImage(q.id, used.id);
+
+    expect(await repo.removeUnreferenced()).toBe(1);
+    expect((await repo.list()).map((m) => m.id)).toEqual([used.id]);
+    expect(store.paths()).toEqual([used.path]);
+
+    // Frage löschen → Bild weg → Medium verwaist → wird aufgeräumt
+    await quizzes.deleteQuestion(q.id);
+    expect(await repo.removeUnreferenced()).toBe(1);
+    expect(store.paths()).toEqual([]);
+    expect(orphan.id).not.toBe(used.id);
+  });
+
+  it('ein benutztes Medium kann nicht direkt gelöscht werden', async () => {
+    const quizzes = createQuizRepository(db);
+    const quiz = await quizzes.create('Q');
+    const q = await quizzes.addQuestion((await quizzes.addRound(quiz.id)).id, 'image');
+    const m = await repo.add(file());
+    await quizzes.addImage(q.id, m.id);
+    await expect(repo.remove(m.id)).rejects.toThrow();
+    expect(store.paths()).toEqual([m.path]); // Datei bleibt erhalten
   });
 
   it('zählt Anzahl und Gesamtgröße', async () => {

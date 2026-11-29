@@ -11,6 +11,7 @@ const q = (id: string, text = `Frage ${id}`, answer = `Antwort ${id}`): Question
   text,
   answer,
   options: [],
+  images: [],
 });
 const round = (id: string, title: string, questions: Question[], intro = ''): RoundWithQuestions => ({
   id,

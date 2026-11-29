@@ -40,7 +40,7 @@ als falsch, wird zuerst `SPEC.md` angepasst, dann der Code.
 - 2–6 Optionen, genau eine richtig
 - Auflösung: richtige Option hervorgehoben, falsche ausgegraut
 
-## Etappe 5 – Bildfrage
+## ✅ Etappe 5 – Bildfrage
 
 - 1–6 Bilder, Raster, ab 2 Bildern Beschriftung a, b, c, …
 - Pflicht-Antwort pro Bild; Auflösung zeigt Antwort unter jedem Bild
