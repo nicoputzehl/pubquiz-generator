@@ -1,27 +1,45 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
-// Nutzt window.__storage aus dem E2E-Build (VITE_E2E), solange es noch keine Medien-UI gibt.
+// Nutzt window.__storage aus dem E2E-Build (VITE_E2E) für große Dateien und Prüfsummen.
 type E2EWindow = Window & {
   __storage: {
     media: {
       add(f: File): Promise<{ id: string }>;
       list(): Promise<{ id: string; size: number; mime: string }[]>;
       file(id: string): Promise<File>;
-      remove(id: string): Promise<void>;
+      removeUnreferenced(): Promise<number>;
+    };
+    quizzes: {
+      create(title: string): Promise<{ id: string }>;
+      addRound(quizId: string): Promise<{ id: string }>;
+      addQuestion(roundId: string, type: string): Promise<{ id: string }>;
+      addImage(questionId: string, mediaId: string): Promise<unknown>;
+      deleteQuiz(id: string): Promise<void>;
     };
   };
 };
 
 const ready = (page: Page) => page.waitForFunction(() => !!(window as unknown as E2EWindow).__storage);
 
-async function addMedia(page: Page, sizeBytes: number) {
-  return page.evaluate(async (size) => {
-    const bytes = new Uint8Array(size);
-    for (let i = 0; i < size; i++) bytes[i] = i % 251;
-    const m = await (window as unknown as E2EWindow).__storage.media.add(new File([bytes], 'clip.mp4', { type: 'video/mp4' }));
-    return m.id;
-  }, sizeBytes);
+/** Speichert ein Medium und hängt es an eine Bildfrage – unbenutzte Medien räumt die App beim Start weg. */
+async function addMedia(page: Page, sizeBytes: number, { referenced = true } = {}) {
+  return page.evaluate(
+    async ({ size, referenced }) => {
+      const s = (window as unknown as E2EWindow).__storage;
+      const bytes = new Uint8Array(size);
+      for (let i = 0; i < size; i++) bytes[i] = i % 251;
+      const m = await s.media.add(new File([bytes], 'bild.png', { type: 'image/png' }));
+      let quizId: string | null = null;
+      if (referenced) {
+        quizId = (await s.quizzes.create('Medien-Test')).id;
+        const q = await s.quizzes.addQuestion((await s.quizzes.addRound(quizId)).id, 'image');
+        await s.quizzes.addImage(q.id, m.id);
+      }
+      return { id: m.id, quizId };
+    },
+    { size: sizeBytes, referenced },
+  );
 }
 
 async function checksum(page: Page, id: string) {
@@ -44,7 +62,7 @@ test('Speicher startet mit aktuellem Schema', async ({ page }) => {
 test('Medien und Metadaten überstehen einen Reload byte-genau', async ({ page }) => {
   await page.goto('/');
   await ready(page);
-  const id = await addMedia(page, 20 * 1024 * 1024);
+  const { id, quizId } = await addMedia(page, 20 * 1024 * 1024);
   const before = await checksum(page, id);
   expect(before.size).toBe(20 * 1024 * 1024);
 
@@ -55,7 +73,18 @@ test('Medien und Metadaten überstehen einen Reload byte-genau', async ({ page }
   await page.getByRole('link', { name: 'Einstellungen' }).click();
   await expect(page.getByTestId('media-totals')).toHaveText('1 Mediendatei (20,0 MB)');
 
-  await page.evaluate((id) => (window as unknown as E2EWindow).__storage.media.remove(id), id);
+  // Quiz löschen → Medium verwaist → beim nächsten Start aufgeräumt
+  await page.evaluate((quizId) => (window as unknown as E2EWindow).__storage.quizzes.deleteQuiz(quizId!), quizId);
+  await page.reload();
+  await ready(page);
+  expect(await page.evaluate(() => (window as unknown as E2EWindow).__storage.media.list())).toEqual([]);
+});
+
+test('unbenutzte Medien werden beim Start aufgeräumt', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  await addMedia(page, 1024, { referenced: false });
+  expect(await page.evaluate(() => (window as unknown as E2EWindow).__storage.media.list())).toHaveLength(1);
   await page.reload();
   await ready(page);
   expect(await page.evaluate(() => (window as unknown as E2EWindow).__storage.media.list())).toEqual([]);
@@ -66,7 +95,7 @@ test('Daten sind auch offline verfügbar', async ({ page, context, browserName }
   await page.goto('/');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await ready(page);
-  const id = await addMedia(page, 1024);
+  const { id } = await addMedia(page, 1024);
   const before = await checksum(page, id);
 
   await page.reload();

@@ -1,8 +1,11 @@
 import type { Database, SqlValue, Statement } from '../storage/types';
 import {
+  MAX_IMAGES,
   MAX_OPTIONS,
   MIN_OPTIONS,
   type ChoiceOption,
+  type ImagePatch,
+  type QuestionImage,
   type OptionPatch,
   type Question,
   type QuestionPatch,
@@ -19,6 +22,15 @@ type QuizRow = { id: string; title: string; intro: string; outro: string | null;
 type RoundRow = { id: string; quiz_id: string; position: number; title: string; intro: string };
 type QuestionRow = { id: string; round_id: string; position: number; type: string; text: string; answer: string };
 type OptionRow = { id: string; question_id: string; position: number; text: string; is_correct: number };
+type ImageRow = { id: string; question_id: string; position: number; media_id: string; answer: string };
+
+const toImage = (r: ImageRow): QuestionImage => ({
+  id: r.id,
+  questionId: r.question_id,
+  position: r.position,
+  mediaId: r.media_id,
+  answer: r.answer,
+});
 
 /** Verstoß gegen eine Regel aus der Spec (z. B. mehr als 6 Optionen). */
 export class QuizRuleError extends Error {
@@ -53,6 +65,7 @@ const toQuestion = (r: QuestionRow): Question => ({
   text: r.text,
   answer: r.answer,
   options: [],
+  images: [],
 });
 
 /** Baut `SET a = ?, b = ?` nur aus erlaubten Feldern (Schutz vor beliebigen Spaltennamen). */
@@ -72,6 +85,7 @@ const QUIZ_COLUMNS: Record<keyof QuizPatch, string> = { title: 'title', intro: '
 const ROUND_COLUMNS: Record<keyof RoundPatch, string> = { title: 'title', intro: 'intro' };
 const QUESTION_COLUMNS: Record<keyof QuestionPatch, string> = { text: 'text', answer: 'answer' };
 const OPTION_COLUMNS: Record<keyof OptionPatch, string> = { text: 'text' };
+const IMAGE_COLUMNS: Record<keyof ImagePatch, string> = { answer: 'answer' };
 
 export type QuizRepository = ReturnType<typeof createQuizRepository>;
 
@@ -100,6 +114,15 @@ export function createQuizRepository(db: Database, deps: { uuid?: () => string; 
                JOIN question_option o ON o.question_id = q.id
              WHERE o.id = ?)`,
     bind: [now(), optionId],
+  });
+
+  const touchQuizOfImage = (imageId: string): Statement => ({
+    sql: `UPDATE quiz SET updated_at = ? WHERE id =
+            (SELECT r.quiz_id FROM round r
+               JOIN question q ON q.round_id = r.id
+               JOIN question_image i ON i.question_id = q.id
+             WHERE i.id = ?)`,
+    bind: [now(), imageId],
   });
 
   const insertOption = (questionId: string, position: number): { option: ChoiceOption; stmt: Statement } => {
@@ -168,7 +191,19 @@ export function createQuizRepository(db: Database, deps: { uuid?: () => string; 
           [id],
         )
       ).map(toOption);
-      for (const q of questions) q.options = options.filter((o) => o.questionId === q.id);
+      const images = (
+        await db.query<ImageRow>(
+          `SELECT i.* FROM question_image i
+             JOIN question q ON i.question_id = q.id
+             JOIN round r ON q.round_id = r.id
+           WHERE r.quiz_id = ? ORDER BY i.position, i.id`,
+          [id],
+        )
+      ).map(toImage);
+      for (const q of questions) {
+        q.options = options.filter((o) => o.questionId === q.id);
+        q.images = images.filter((i) => i.questionId === q.id);
+      }
       return {
         ...toQuiz(quizRow),
         rounds: rounds.map((r) => ({ ...r, questions: questions.filter((q) => q.roundId === r.id) })),
@@ -217,7 +252,7 @@ export function createQuizRepository(db: Database, deps: { uuid?: () => string; 
         'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM question WHERE round_id = ?',
         [roundId],
       );
-      const question: Question = { id: uuid(), roundId, position: next, type, text: '', answer: '', options: [] };
+      const question: Question = { id: uuid(), roundId, position: next, type, text: '', answer: '', options: [], images: [] };
       const optionInserts = type === 'choice' ? Array.from({ length: MIN_OPTIONS }, (_, i) => insertOption(question.id, i)) : [];
       question.options = optionInserts.map((o) => o.option);
       await db.batch([
@@ -271,6 +306,38 @@ export function createQuizRepository(db: Database, deps: { uuid?: () => string; 
         },
         touchQuizOfOption(optionId),
       ]);
+    },
+
+    /**
+     * Hängt ein bereits gespeichertes Medium als Bild an. Höchstens {@link MAX_IMAGES}.
+     * Das Medium wird vorher über MediaRepository.add angelegt.
+     */
+    async addImage(questionId: string, mediaId: string): Promise<QuestionImage> {
+      const [{ n, next }] = await db.query<{ n: number; next: number }>(
+        'SELECT COUNT(*) AS n, COALESCE(MAX(position), -1) + 1 AS next FROM question_image WHERE question_id = ?',
+        [questionId],
+      );
+      if (n >= MAX_IMAGES) throw new QuizRuleError(`Höchstens ${MAX_IMAGES} Bilder pro Frage möglich.`);
+      const image: QuestionImage = { id: uuid(), questionId, position: next, mediaId, answer: '' };
+      await db.batch([
+        {
+          sql: 'INSERT INTO question_image (id, question_id, position, media_id, answer) VALUES (?, ?, ?, ?, ?)',
+          bind: [image.id, questionId, image.position, mediaId, ''],
+        },
+        touchQuizOfQuestion(questionId),
+      ]);
+      return image;
+    },
+
+    async updateImage(id: string, patch: ImagePatch): Promise<void> {
+      const set = setClause(patch, IMAGE_COLUMNS);
+      if (!set.sql) return;
+      await db.batch([{ sql: `UPDATE question_image SET ${set.sql} WHERE id = ?`, bind: [...set.values, id] }, touchQuizOfImage(id)]);
+    },
+
+    /** Entfernt das Bild aus der Frage. Die Mediendatei räumt MediaRepository.removeUnreferenced() weg. */
+    async deleteImage(id: string): Promise<void> {
+      await db.batch([touchQuizOfImage(id), { sql: 'DELETE FROM question_image WHERE id = ?', bind: [id] }]);
     },
 
     /** Entfernt eine Option. Mindestens {@link MIN_OPTIONS} bleiben erhalten. */

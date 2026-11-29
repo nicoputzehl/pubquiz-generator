@@ -119,6 +119,69 @@ describe('QuizRepository', () => {
   });
 });
 
+describe('QuizRepository – Bildfrage', () => {
+  async function imageQuestion() {
+    const quiz = await repo.create('Q');
+    const r = await repo.addRound(quiz.id);
+    const q = await repo.addQuestion(r.id, 'image');
+    const load = async () => (await repo.get(quiz.id))!.rounds[0].questions[0];
+    return { quiz, q, load };
+  }
+  // Minimales Medium direkt in der DB (Datei-Ablage ist hier egal)
+  const media = async (id: string) =>
+    db.run('INSERT INTO media (id, path, mime, size, original_name, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+      id,
+      `media/${id}`,
+      'image/png',
+      1,
+      `${id}.png`,
+      '2026-11-29T00:00:00Z',
+    ]);
+
+  it('startet ohne Bilder und hängt Bilder in Reihenfolge an', async () => {
+    const { q, load } = await imageQuestion();
+    expect(q).toMatchObject({ type: 'image', images: [], options: [] });
+    await media('m1');
+    await media('m2');
+    const a = await repo.addImage(q.id, 'm1');
+    const b = await repo.addImage(q.id, 'm2');
+    expect((await load()).images).toEqual([a, b]);
+    expect([a.position, b.position]).toEqual([0, 1]);
+  });
+
+  it('speichert die Antwort pro Bild', async () => {
+    const { q, load } = await imageQuestion();
+    await media('m1');
+    const img = await repo.addImage(q.id, 'm1');
+    await repo.updateImage(img.id, { answer: 'Albert Einstein' });
+    expect((await load()).images[0].answer).toBe('Albert Einstein');
+  });
+
+  it('erlaubt höchstens 6 Bilder', async () => {
+    const { q } = await imageQuestion();
+    for (let i = 0; i < 7; i++) await media(`m${i}`);
+    for (let i = 0; i < 6; i++) await repo.addImage(q.id, `m${i}`);
+    await expect(repo.addImage(q.id, 'm6')).rejects.toThrow('Höchstens 6 Bilder pro Frage möglich.');
+  });
+
+  it('verweigert unbekannte Medien (Fremdschlüssel)', async () => {
+    const { q } = await imageQuestion();
+    await expect(repo.addImage(q.id, 'gibts-nicht')).rejects.toThrow();
+  });
+
+  it('löscht Bilder einzeln und mit der Frage', async () => {
+    const { q, load } = await imageQuestion();
+    await media('m1');
+    await media('m2');
+    const a = await repo.addImage(q.id, 'm1');
+    await repo.addImage(q.id, 'm2');
+    await repo.deleteImage(a.id);
+    expect((await load()).images.map((i) => i.mediaId)).toEqual(['m2']);
+    await repo.deleteQuestion(q.id);
+    expect(await db.query('SELECT COUNT(*) AS n FROM question_image')).toEqual([{ n: 0 }]);
+  });
+});
+
 describe('QuizRepository – Multiple Choice', () => {
   async function choiceQuestion() {
     const quiz = await repo.create('Q');

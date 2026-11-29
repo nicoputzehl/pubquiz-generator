@@ -94,6 +94,83 @@ describe('QuizEditor', () => {
   });
 });
 
+describe('QuizEditor – Bildfrage', () => {
+  const png = (name: string) => new File([new Uint8Array([137, 80, 78, 71])], name, { type: 'image/png' });
+
+  async function setupImage() {
+    const ctx = await setup(async (s, quizId) => {
+      await s.quizzes.addRound(quizId, 'A');
+    });
+    const round = await screen.findByRole('article', { name: 'Runde 1' });
+    await userEvent.click(within(round).getByRole('button', { name: '+ Bildfrage' }));
+    const question = await within(round).findByRole('listitem', { name: 'Frage 1' });
+    const load = async () => (await ctx.tree())!.rounds[0].questions[0];
+    const upload = async (...files: File[]) => {
+      const user = userEvent.setup({ applyAccept: false });
+      await user.upload(within(question).getByLabelText('+ Bilder hinzufügen'), files);
+    };
+    return { ...ctx, question, load, upload };
+  }
+
+  it('lädt Bilder hoch; ein Bild ohne Buchstaben, ab zwei mit a, b, …', async () => {
+    const { question, load, upload, storage } = await setupImage();
+    expect(within(question).getByText('Bildfrage')).toBeInTheDocument();
+    expect(within(question).getByText('Noch keine Bilder.')).toBeInTheDocument();
+
+    await upload(png('einstein.png'));
+    expect(await within(question).findByLabelText('Antwort zum Bild')).toBeInTheDocument();
+
+    await upload(png('curie.png'));
+    expect(await within(question).findByLabelText('Antwort zu Bild b')).toBeInTheDocument();
+    expect(within(question).getByLabelText('Antwort zu Bild a')).toBeInTheDocument();
+    expect(within(question).getByRole('img', { name: 'Bild a' })).toHaveAttribute('src', expect.stringMatching(/^blob:/));
+
+    const q = await load();
+    expect(q.images).toHaveLength(2);
+    expect((await storage.media.list()).map((m) => m.originalName)).toEqual(['einstein.png', 'curie.png']);
+  });
+
+  it('speichert die Antwort pro Bild', async () => {
+    const { question, load, upload } = await setupImage();
+    await upload(png('a.png'), png('b.png'));
+    await userEvent.type(await within(question).findByLabelText('Antwort zu Bild a'), 'Einstein');
+    await userEvent.type(within(question).getByLabelText('Antwort zu Bild b'), 'Curie');
+    await userEvent.tab();
+    await waitFor(async () => expect((await load()).images.map((i) => i.answer)).toEqual(['Einstein', 'Curie']));
+  });
+
+  it('lehnt falsche Formate ab und begrenzt auf 6 Bilder', async () => {
+    const { question, load, upload, storage } = await setupImage();
+    await upload(new File(['x'], 'notiz.txt', { type: 'text/plain' }), ...Array.from({ length: 7 }, (_, i) => png(`${i}.png`)));
+
+    const alert = await within(question).findByRole('alert');
+    expect(alert).toHaveTextContent('„notiz.txt“ ist kein unterstütztes Bildformat');
+    expect(alert).toHaveTextContent('Höchstens 6 Bilder pro Frage');
+    await waitFor(async () => expect((await load()).images).toHaveLength(6));
+    expect(await storage.media.list()).toHaveLength(6); // nichts Überzähliges gespeichert
+    expect(within(question).getByLabelText('+ Bilder hinzufügen')).toBeDisabled();
+  });
+
+  it('entfernt ein Bild samt Mediendatei', async () => {
+    const { question, load, upload, storage } = await setupImage();
+    await upload(png('a.png'), png('b.png'));
+    await userEvent.click(await within(question).findByRole('button', { name: 'Bild a entfernen' }));
+    await waitFor(async () => expect((await load()).images).toHaveLength(1));
+    expect((await storage.media.list()).map((m) => m.originalName)).toEqual(['b.png']);
+    // nur noch ein Bild → keine Buchstaben mehr
+    expect(await within(question).findByLabelText('Antwort zum Bild')).toBeInTheDocument();
+  });
+
+  it('Löschen der Frage räumt die Bilder mit weg', async () => {
+    const { question, upload, storage } = await setupImage();
+    await upload(png('a.png'));
+    await within(question).findByLabelText('Antwort zum Bild');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await userEvent.click(within(question).getByRole('button', { name: 'Frage löschen' }));
+    await waitFor(async () => expect(await storage.media.list()).toEqual([]));
+  });
+});
+
 describe('QuizEditor – Multiple Choice', () => {
   async function setupChoice() {
     const ctx = await setup(async (s, quizId) => {

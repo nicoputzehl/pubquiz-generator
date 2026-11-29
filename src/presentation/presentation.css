@@ -80,6 +80,99 @@
   font-size: 6cqh;
 }
 
+/* Bildfrage: Raster füllt den Rest der Folie, Bilder werden nie beschnitten */
+.slide--media {
+  gap: 3cqh;
+  padding-bottom: 5cqh;
+}
+
+.image-grid {
+  display: grid;
+  flex: 1;
+  gap: 2.5cqh;
+  min-height: 0;
+}
+
+.image-grid--1 {
+  grid-template-columns: 1fr;
+}
+
+.image-grid--2,
+.image-grid--4 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.image-grid--3,
+.image-grid--5,
+.image-grid--6 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.image-grid--4,
+.image-grid--5,
+.image-grid--6 {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.image-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1cqh;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+
+.image-cell__frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 1.5cqh;
+  background: rgb(255 255 255 / 0.04);
+}
+
+/* absolut im Rahmen: die natürliche Bildgröße darf das Raster nicht aufblähen */
+.image-cell__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.image-cell__letter {
+  position: absolute;
+  top: 1.5cqh;
+  left: 1.5cqh;
+  display: grid;
+  place-items: center;
+  width: 6cqh;
+  height: 6cqh;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-size: 3.5cqh;
+  font-weight: 700;
+}
+
+.image-cell__answer {
+  flex: none;
+  padding: 0.8cqh 1.5cqh;
+  border-radius: 1cqh;
+  background: rgb(60 196 124 / 0.15);
+  color: var(--color-text);
+  font-size: 4cqh;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.image-cell__answer--hidden {
+  visibility: hidden;
+}
+
 /* Multiple Choice */
 .choices {
   display: grid;

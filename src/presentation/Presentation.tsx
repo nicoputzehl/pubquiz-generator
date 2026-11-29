@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { QuizTree } from '../quiz/model';
 import { href, navigate } from '../router';
+import { getMediaUrl } from '../storage/mediaUrl';
 import { useStorage } from '../storage/StorageProvider';
 import { t } from '../strings/de';
 import { keyAction } from './keys';
@@ -15,7 +16,7 @@ function toggleFullscreen() {
 }
 
 export function Presentation({ id, step }: { id: string; step: number }) {
-  const { quizzes } = useStorage();
+  const { quizzes, media } = useStorage();
   const [tree, setTree] = useState<QuizTree | null | undefined>(undefined);
   const [jumpOpen, setJumpOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -63,6 +64,21 @@ export function Presentation({ id, step }: { id: string; step: number }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [jumpOpen, current, slides.length, go]);
+
+  // Bilder der nächsten Folie vorladen und dekodieren → kein Aufbauen beim Weiterschalten
+  useEffect(() => {
+    const next = slides[current + 1];
+    if (!next || (next.kind !== 'question' && next.kind !== 'answer')) return;
+    for (const img of next.question.images) {
+      void getMediaUrl(media, img.mediaId)
+        .then((url) => {
+          const el = new Image();
+          el.src = url;
+          return el.decode?.();
+        })
+        .catch(() => {});
+    }
+  }, [slides, current, media]);
 
   useEffect(() => {
     if (jumpOpen) dialogRef.current?.querySelector<HTMLElement>('[aria-current="step"]')?.focus();

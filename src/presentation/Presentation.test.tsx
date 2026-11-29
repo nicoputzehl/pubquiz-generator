@@ -140,6 +140,45 @@ describe('Präsentation', () => {
   });
 });
 
+describe('Präsentation – Bildfrage', () => {
+  async function imageQuiz(answers: string[]) {
+    storage = await memoryStorage();
+    const quiz = await storage.quizzes.create('Bilder');
+    quizId = quiz.id;
+    const r = await storage.quizzes.addRound(quiz.id);
+    const q = await storage.quizzes.addQuestion(r.id, 'image');
+    await storage.quizzes.updateQuestion(q.id, { text: 'Wer ist das?' });
+    for (const answer of answers) {
+      const m = await storage.media.add(new File(['img'], `${answer}.png`, { type: 'image/png' }));
+      const img = await storage.quizzes.addImage(q.id, m.id);
+      await storage.quizzes.updateImage(img.id, { answer });
+    }
+  }
+
+  it('zeigt alle Bilder mit Buchstaben, Antworten erst beim Aufdecken', async () => {
+    await imageQuiz(['Einstein', 'Curie', 'Newton']);
+    await present(2);
+    expect(stage()).toHaveTextContent('Wer ist das?');
+    const imgs = await within(stage()).findAllByRole('img');
+    expect(imgs.map((i) => i.getAttribute('alt'))).toEqual(['Bild a', 'Bild b', 'Bild c']);
+    expect(stage()).not.toHaveTextContent('Einstein');
+
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}'); // Auflösung-Titel, verdeckt
+    expect(screen.queryAllByTestId('image-answer')).toHaveLength(0);
+    expect(stage()).not.toHaveTextContent('Einstein');
+
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getAllByTestId('image-answer').map((c) => c.textContent)).toEqual(['Einstein', 'Curie', 'Newton']);
+  });
+
+  it('ein einzelnes Bild bekommt keinen Buchstaben', async () => {
+    await imageQuiz(['Eiffelturm']);
+    await present(5); // aufgedeckt
+    expect((await within(stage()).findByRole('img')).getAttribute('alt')).toBe('Bild');
+    expect(screen.getAllByTestId('image-answer').map((c) => c.textContent)).toEqual(['Eiffelturm']);
+  });
+});
+
 describe('Präsentation – Multiple Choice', () => {
   beforeEach(async () => {
     storage = await memoryStorage();
