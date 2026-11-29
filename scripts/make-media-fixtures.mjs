@@ -1,5 +1,5 @@
 // Erzeugt kleine Testmedien für die E2E-Tests (ohne ffmpeg):
-//   e2e/media/ton.wav   – 1 s Sinuston, direkt als PCM geschrieben
+//   e2e/media/ton.wav   – 1 s Stille, direkt als PCM geschrieben
 //   e2e/media/clip.webm – ~1,5 s Canvas-Animation, aufgenommen per MediaRecorder in Chromium
 //   e2e/media/clip.mp4  – dasselbe als MP4 (H.264), falls der Browser MP4 aufnehmen kann
 // Aufruf: node scripts/make-media-fixtures.mjs
@@ -15,7 +15,9 @@ fs.mkdirSync(outDir, { recursive: true });
   const rate = 8000;
   const samples = rate; // 1 s
   const data = Buffer.alloc(samples * 2);
-  for (let i = 0; i < samples; i++) data.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / rate) * 8000), i * 2);
+  // Stille (Amplitude 0): Die Tests prüfen Wiedergabezeit und Ende – hörbar muss nichts sein,
+  // sonst tutet es bei jedem Testlauf aus den Lautsprechern.
+  for (let i = 0; i < samples; i++) data.writeInt16LE(0, i * 2);
   const header = Buffer.alloc(44);
   header.write('RIFF', 0);
   header.writeUInt32LE(36 + data.length, 4);

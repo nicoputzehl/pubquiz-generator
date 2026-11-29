@@ -167,9 +167,86 @@ a {
   color: var(--color-text-muted);
 }
 
+.drag-handle {
+  flex: none;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+}
+
+.drag-handle:hover,
+.drag-handle:focus-visible {
+  background: rgb(255 255 255 / 0.08);
+  color: var(--color-text);
+  outline: none;
+}
+
+[data-dragging] {
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  opacity: 0.95;
+}
+
+[data-dragging] .drag-handle {
+  cursor: grabbing;
+}
+
+.with-handle {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.round:focus-visible {
+  outline: 2px solid var(--color-accent);
+}
+
+.problems {
+  border-left: 3px solid var(--color-accent);
+}
+
+.problems summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.problems ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problems__item {
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.problems__item:hover,
+.problems__item:focus-visible {
+  background: rgb(255 255 255 / 0.06);
+  outline: none;
+}
+
+.problems__where {
+  color: var(--color-text-muted);
+}
+
 .option-row {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto auto 1fr auto;
   gap: 10px;
   align-items: center;
 }
@@ -185,7 +262,9 @@ a {
   accent-color: var(--color-correct);
 }
 
-.option-row > .button {
+.option-row > .button,
+.option-row > .drag-handle,
+.image-row > .drag-handle {
   margin-top: 22px;
 }
 
@@ -214,7 +293,7 @@ a {
 
 .image-row {
   display: grid;
-  grid-template-columns: 96px 1fr auto;
+  grid-template-columns: auto 96px 1fr auto;
   gap: 12px;
   align-items: center;
 }

@@ -51,7 +51,7 @@ als falsch, wird zuerst `SPEC.md` angepasst, dann der Code.
 - Auflösung: Medium erneut abspielbar, Antwort darunter
 - Formatprüfung; Warnung ab ~200 MB
 
-## Etappe 7 – Verwaltungs-Komfort & Validierung
+## ✅ Etappe 7 – Verwaltungs-Komfort & Validierung
 
 - Drag & Drop: Runden, Fragen, MC-Optionen, Bilder
 - Frage duplizieren

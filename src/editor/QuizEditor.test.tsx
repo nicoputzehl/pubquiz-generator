@@ -50,7 +50,8 @@ describe('QuizEditor', () => {
 
   it('legt Runden und offene Fragen an und speichert Frage und Antwort', async () => {
     const { tree } = await setup();
-    expect(screen.getByText('Zum Präsentieren mindestens eine Runde anlegen.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Präsentieren ▶' })).toBeDisabled();
+    expect(screen.getByText(/1 Problem – Präsentieren erst nach Behebung möglich/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: '+ Runde' }));
     const round = await screen.findByRole('article', { name: 'Runde 1' });
@@ -91,6 +92,70 @@ describe('QuizEditor', () => {
   it('meldet ein unbekanntes Quiz', async () => {
     await renderWithStorage(<QuizEditor id="gibts-nicht" />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Dieses Quiz gibt es nicht (mehr).');
+  });
+});
+
+describe('QuizEditor – Prüfung vor dem Präsentieren', () => {
+  it('listet Probleme, aktualisiert sie beim Tippen und gibt Präsentieren frei, sobald alles passt', async () => {
+    await setup(async (s, quizId) => {
+      const r = await s.quizzes.addRound(quizId, 'A');
+      await s.quizzes.addQuestion(r.id);
+    });
+    const summary = await screen.findByText(/2 Probleme – Präsentieren erst nach Behebung möglich/);
+    await userEvent.click(summary); // <details> aufklappen
+    expect(screen.getByRole('button', { name: 'Runde 1 · Frage 1 Fragetext fehlt.' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Runde 1 · Frage 1 Antwort fehlt.' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Präsentieren ▶' })).toBeDisabled();
+
+    const question = screen.getByRole('listitem', { name: 'Frage 1' });
+    await userEvent.type(within(question).getByLabelText('Frage'), 'Hauptstadt?');
+    await userEvent.tab();
+    expect(await screen.findByText(/1 Problem – Präsentieren/)).toBeInTheDocument();
+
+    await userEvent.type(within(question).getByLabelText('Antwort'), 'Paris');
+    await userEvent.tab();
+    expect(await screen.findByRole('link', { name: 'Präsentieren ▶' })).toHaveAttribute('href', expect.stringContaining('/praesentieren/0'));
+    expect(screen.queryByText(/Präsentieren erst nach Behebung/)).not.toBeInTheDocument();
+  });
+
+  it('Klick auf ein Problem springt zum Feld und fokussiert es', async () => {
+    await setup(async (s, quizId) => {
+      const r = await s.quizzes.addRound(quizId, 'A');
+      const q = await s.quizzes.addQuestion(r.id, 'choice');
+      await s.quizzes.updateQuestion(q.id, { text: 'Frage?' });
+      await s.quizzes.updateOption(q.options[0].id, { text: 'a' });
+    });
+    await userEvent.click(await screen.findByText(/Probleme – Präsentieren/));
+    await userEvent.click(screen.getByRole('button', { name: 'Runde 1 · Frage 1 Option b ist leer.' }));
+    expect(screen.getByLabelText('Option b')).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Runde 1 · Frage 1 Keine richtige Option markiert.' }));
+    expect(screen.getByRole('radio', { name: 'Option a ist richtig' })).toHaveFocus();
+  });
+
+  it('springt bei einer Runde ohne Fragen zur Runde', async () => {
+    await setup(async (s, quizId) => {
+      await s.quizzes.addRound(quizId);
+    });
+    await userEvent.click(await screen.findByText(/1 Problem – Präsentieren/));
+    await userEvent.click(screen.getByRole('button', { name: 'Runde 1 Die Runde hat noch keine Fragen.' }));
+    expect(screen.getByRole('article', { name: 'Runde 1' })).toHaveFocus();
+  });
+});
+
+describe('QuizEditor – Frage duplizieren', () => {
+  it('legt eine Kopie direkt hinter der Frage an und fokussiert sie', async () => {
+    const { tree } = await setup(async (s, quizId) => {
+      const r = await s.quizzes.addRound(quizId, 'A');
+      const a = await s.quizzes.addQuestion(r.id);
+      await s.quizzes.updateQuestion(a.id, { text: 'Erste', answer: '1' });
+      const b = await s.quizzes.addQuestion(r.id);
+      await s.quizzes.updateQuestion(b.id, { text: 'Zweite', answer: '2' });
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Frage 1 duplizieren' }));
+    const copy = await screen.findByRole('listitem', { name: 'Frage 2' });
+    await waitFor(() => expect(within(copy).getByLabelText('Frage')).toHaveValue('Erste'));
+    expect(within(copy).getByLabelText('Frage')).toHaveFocus();
+    expect((await tree())!.rounds[0].questions.map((q) => q.text)).toEqual(['Erste', 'Erste', 'Zweite']);
   });
 });
 
@@ -265,7 +330,7 @@ describe('QuizEditor – Multiple Choice', () => {
     expect(within(question).getByLabelText('Option a')).toBeInTheDocument();
     expect(within(question).getByLabelText('Option b')).toBeInTheDocument();
     expect(within(question).queryByLabelText('Antwort')).not.toBeInTheDocument();
-    expect(within(question).getByRole('status')).toHaveTextContent('Noch keine richtige Option markiert.');
+    expect(within(question).getByText('Noch keine richtige Option markiert.')).toBeInTheDocument();
   });
 
   it('speichert Optionstexte und die richtige Option', async () => {
@@ -285,7 +350,7 @@ describe('QuizEditor – Multiple Choice', () => {
       ]);
     });
     expect(within(question).getByRole('radio', { name: 'Option b ist richtig' })).toBeChecked();
-    expect(within(question).queryByRole('status')).not.toBeInTheDocument();
+    expect(within(question).queryByText('Noch keine richtige Option markiert.')).not.toBeInTheDocument();
 
     // Umentscheiden: nur eine bleibt richtig
     await userEvent.click(within(question).getByRole('radio', { name: 'Option a ist richtig' }));

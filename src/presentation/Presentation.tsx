@@ -9,6 +9,7 @@ import { slideLabels } from './labels';
 import { SlideView } from './SlideView';
 import type { MediaControls } from './SlidePlayer';
 import { isMediaQuestion } from '../quiz/model';
+import { validateQuiz } from '../quiz/validateQuiz';
 import { buildSlides, clampStep, jumpTargets } from './slides';
 import './presentation.css';
 
@@ -33,6 +34,7 @@ export function Presentation({ id, step }: { id: string; step: number }) {
   }, [quizzes, id]);
 
   const slides = useMemo(() => (tree ? buildSlides(tree) : []), [tree]);
+  const problems = useMemo(() => (tree ? validateQuiz(tree) : []), [tree]);
   const current = clampStep(step, slides.length);
 
   const go = useCallback(
@@ -106,6 +108,18 @@ export function Presentation({ id, step }: { id: string; step: number }) {
       <div className="presentation presentation--message" role="alert">
         <p>{t.quiz.notFound}</p>
         <a href={href({ name: 'home' })}>{t.quiz.back}</a>
+      </div>
+    );
+
+  // Unvollständige Quiz lassen sich nicht präsentieren (SPEC §5) – auch nicht per direktem Link
+  if (problems.length > 0)
+    return (
+      <div className="presentation presentation--message" role="alert">
+        <p>{t.validation.blocked}</p>
+        <p>{t.validation.summary(problems.length)}</p>
+        <a className="button button--primary" href={href({ name: 'quiz', id })}>
+          {t.validation.toEditor}
+        </a>
       </div>
     );
 

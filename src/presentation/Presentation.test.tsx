@@ -212,12 +212,15 @@ describe('Präsentation – Video- und Soundfrage', () => {
     expect(player()).toBeInTheDocument(); // in der Auflösung erneut abspielbar
   });
 
-  it('zeigt einen Hinweis, wenn das Medium fehlt; Leertaste schaltet dann weiter', async () => {
+  it('ohne Datei ist das Quiz unvollständig und wird nicht präsentiert', async () => {
     await mediaQuiz('sound', false);
-    await present(2);
-    expect(stage()).toHaveTextContent('Medium fehlt');
-    await userEvent.keyboard(' ');
-    expect(stepInUrl()).toBe(3);
+    setHash(`#/quiz/${quizId}/praesentieren/2`);
+    render(<App openStorage={async () => storage} />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Dieses Quiz ist noch unvollständig');
+    expect(alert).toHaveTextContent('1 Problem');
+    expect(within(alert).getByRole('link', { name: 'Zum Editor' })).toHaveAttribute('href', `#/quiz/${quizId}`);
+    expect(screen.queryByRole('region', { name: 'Präsentation' })).not.toBeInTheDocument();
   });
 });
 

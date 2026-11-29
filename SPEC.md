@@ -87,8 +87,8 @@ Jede Frage hat einen **Pflicht-Fragetext**.
 ## 5. Quizverwaltung
 
 - Quiz, Runden und Fragen anlegen, bearbeiten, löschen.
-- Drag & Drop zum Umsortieren von Runden, Fragen, MC-Optionen und Bildern.
-- Frage duplizieren.
+- Drag & Drop zum Umsortieren von Runden, Fragen, MC-Optionen und Bildern – per Maus am Griff (⠿) oder per Tastatur (Griff fokussieren, Leertaste, Pfeiltasten, Leertaste; Escape bricht ab). Verschieben zwischen Runden folgt nach v1.
+- Frage duplizieren: Kopie direkt hinter dem Original, inkl. Optionen, Bildern und Antworten. Mediendateien werden nicht kopiert, sondern gemeinsam genutzt.
 - Entwürfe sind jederzeit speicherbar, auch unvollständig.
 
 ### Validierung vor dem Präsentieren

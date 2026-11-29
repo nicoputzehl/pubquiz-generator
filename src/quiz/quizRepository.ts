@@ -146,6 +146,26 @@ export function createQuizRepository(db: Database, deps: { uuid?: () => string; 
     };
   };
 
+  /**
+   * Setzt die Reihenfolge der Kinder eines Elternteils. `orderedIds` muss genau die
+   * vorhandenen Kinder enthalten – sonst wäre ein gleichzeitiges Löschen/Anlegen verloren.
+   */
+  async function reorder(
+    table: 'round' | 'question' | 'question_option' | 'question_image',
+    parentColumn: string,
+    parentId: string,
+    orderedIds: string[],
+    touch: Statement,
+  ) {
+    const current = (await db.query<{ id: string }>(`SELECT id FROM ${table} WHERE ${parentColumn} = ?`, [parentId])).map((r) => r.id);
+    const same = current.length === orderedIds.length && new Set(orderedIds).size === orderedIds.length && orderedIds.every((id) => current.includes(id));
+    if (!same) throw new QuizRuleError('Die Reihenfolge passt nicht mehr zu den gespeicherten Daten. Bitte neu laden.');
+    await db.batch([
+      ...orderedIds.map((id, position) => ({ sql: `UPDATE ${table} SET position = ? WHERE id = ?`, bind: [position, id] })),
+      touch,
+    ]);
+  }
+
   const optionCount = async (questionId: string) =>
     (await db.query<{ n: number }>('SELECT COUNT(*) AS n FROM question_option WHERE question_id = ?', [questionId]))[0].n;
 
@@ -310,6 +330,48 @@ export function createQuizRepository(db: Database, deps: { uuid?: () => string; 
         { sql: 'UPDATE question SET media_id = ? WHERE id = ?', bind: [mediaId, questionId] },
         touchQuizOfQuestion(questionId),
       ]);
+    },
+
+    reorderRounds: (quizId: string, orderedIds: string[]) => reorder('round', 'quiz_id', quizId, orderedIds, touchQuiz(quizId)),
+    reorderQuestions: (roundId: string, orderedIds: string[]) =>
+      reorder('question', 'round_id', roundId, orderedIds, touchQuizOfRound(roundId)),
+    reorderOptions: (questionId: string, orderedIds: string[]) =>
+      reorder('question_option', 'question_id', questionId, orderedIds, touchQuizOfQuestion(questionId)),
+    reorderImages: (questionId: string, orderedIds: string[]) =>
+      reorder('question_image', 'question_id', questionId, orderedIds, touchQuizOfQuestion(questionId)),
+
+    /**
+     * Kopiert eine Frage samt Optionen, Bildern und Medium-Verweis direkt hinter das Original.
+     * Medien werden nicht kopiert, sondern gemeinsam benutzt (aufgeräumt erst, wenn niemand sie mehr nutzt).
+     */
+    async duplicateQuestion(id: string): Promise<Question> {
+      const [src] = await db.query<QuestionRow>('SELECT * FROM question WHERE id = ?', [id]);
+      if (!src) throw new QuizRuleError('Frage nicht gefunden.');
+      const options = (await db.query<OptionRow>('SELECT * FROM question_option WHERE question_id = ? ORDER BY position, id', [id])).map(toOption);
+      const images = (await db.query<ImageRow>('SELECT * FROM question_image WHERE question_id = ? ORDER BY position, id', [id])).map(toImage);
+
+      const copy: Question = { ...toQuestion(src), id: uuid(), position: src.position + 1 };
+      copy.options = options.map((o, i) => ({ ...o, id: uuid(), questionId: copy.id, position: i }));
+      copy.images = images.map((img, i) => ({ ...img, id: uuid(), questionId: copy.id, position: i }));
+
+      await db.batch([
+        // Platz direkt hinter dem Original schaffen
+        { sql: 'UPDATE question SET position = position + 1 WHERE round_id = ? AND position > ?', bind: [src.round_id, src.position] },
+        {
+          sql: 'INSERT INTO question (id, round_id, position, type, text, answer, media_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          bind: [copy.id, src.round_id, copy.position, src.type, src.text, src.answer, src.media_id],
+        },
+        ...copy.options.map((o) => ({
+          sql: 'INSERT INTO question_option (id, question_id, position, text, is_correct) VALUES (?, ?, ?, ?, ?)',
+          bind: [o.id, copy.id, o.position, o.text, o.correct ? 1 : 0],
+        })),
+        ...copy.images.map((img) => ({
+          sql: 'INSERT INTO question_image (id, question_id, position, media_id, answer) VALUES (?, ?, ?, ?, ?)',
+          bind: [img.id, copy.id, img.position, img.mediaId, img.answer],
+        })),
+        touchQuizOfRound(src.round_id),
+      ]);
+      return copy;
     },
 
     /** Hängt eine leere Option an. Höchstens {@link MAX_OPTIONS}. */

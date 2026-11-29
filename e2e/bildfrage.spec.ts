@@ -31,6 +31,7 @@ test('Bildfrage: Bilder hochladen, Antworten pro Bild, präsentieren und auflös
   // übersteht Reload
   await page.reload();
   const q2 = page.getByRole('article', { name: 'Runde 1' }).getByRole('listitem', { name: 'Frage 1', exact: true });
+  await expect(q2.getByLabel('Antwort zu Bild a', { exact: true })).toHaveValue('Klein');
   await expect(q2.getByLabel('Antwort zu Bild b', { exact: true })).toHaveValue('Groß');
 
   await page.getByRole('link', { name: 'Präsentieren ▶' }).click();
