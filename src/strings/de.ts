@@ -20,6 +20,24 @@ export const de = {
     delete: 'Löschen',
     confirmDelete: (title: string) => `Quiz „${title}“ mit allen Runden und Fragen löschen?`,
   },
+  transfer: {
+    export: 'Exportieren',
+    exportLabel: (title: string) => `Exportieren: ${title}`,
+    exporting: 'Exportiert …',
+    exportFailed: 'Export fehlgeschlagen.',
+    import: 'Quiz importieren',
+    importHint: 'Ein exportiertes Quiz (.zip) wird immer als neue Kopie angelegt.',
+    importing: 'Importiert …',
+    imported: (title: string) => `„${title}“ wurde importiert.`,
+    importErrors: {
+      'not-zip': (file: string) => `„${file}“ ist keine ZIP-Datei.`,
+      'not-export': (file: string) => `„${file}“ ist kein Quiz-Export dieser App.`,
+      'newer-version': (file: string) =>
+        `„${file}“ wurde mit einer neueren Version der App exportiert. Bitte die App neu laden, um die aktuelle Version zu erhalten.`,
+      invalid: (file: string) => `„${file}“ ist beschädigt oder unvollständig.`,
+      unknown: (file: string) => `„${file}“ konnte nicht importiert werden.`,
+    },
+  },
   quiz: {
     untitled: 'Unbenanntes Quiz',
     back: '← Alle Quiz',

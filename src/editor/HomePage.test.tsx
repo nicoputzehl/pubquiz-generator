@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { HomePage } from './HomePage';
 import { renderWithStorage, setHash } from '../test/renderApp';
 import { memoryStorage } from '../test/fakeStorage';
+import { downloader } from '../transfer/download';
+import { exportQuiz } from '../transfer/quizTransfer';
 
 beforeEach(() => setHash('#/'));
 afterEach(() => vi.restoreAllMocks());
@@ -48,5 +50,43 @@ describe('HomePage', () => {
     await userEvent.click(del);
     expect(await screen.findByText('Noch keine Quiz vorhanden.')).toBeInTheDocument();
     expect(await storage.quizzes.list()).toHaveLength(0);
+  });
+});
+
+describe('HomePage – Export / Import', () => {
+  it('exportiert ein Quiz als ZIP-Download mit dem Quiznamen', async () => {
+    const storage = await memoryStorage();
+    const quiz = await storage.quizzes.create('Kneipenquiz');
+    const download = vi.spyOn(downloader, 'save').mockImplementation(() => {});
+    await renderWithStorage(<HomePage />, storage);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Exportieren: Kneipenquiz' }));
+    await waitFor(() => expect(download).toHaveBeenCalledOnce());
+    const [blob, name] = download.mock.calls[0];
+    expect(name).toBe('Kneipenquiz.zip');
+    expect(blob.type).toBe('application/zip');
+    expect(await storage.quizzes.get(quiz.id)).toBeDefined();
+  });
+
+  it('importiert einen Export als neues Quiz und meldet es', async () => {
+    const storage = await memoryStorage();
+    const quiz = await storage.quizzes.create('Kneipenquiz');
+    await storage.quizzes.addRound(quiz.id, 'R1');
+    const zip = new File([await exportQuiz(storage, quiz.id)], 'kneipenquiz.zip', { type: 'application/zip' });
+    await renderWithStorage(<HomePage />, storage);
+    await screen.findByRole('link', { name: 'Kneipenquiz' });
+
+    await userEvent.upload(screen.getByLabelText('Quiz importieren'), zip);
+    expect(await screen.findByRole('status')).toHaveTextContent('„Kneipenquiz“ wurde importiert.');
+    expect(screen.getAllByRole('link', { name: 'Kneipenquiz' })).toHaveLength(2);
+    expect(await storage.quizzes.list()).toHaveLength(2);
+  });
+
+  it('meldet ungültige Dateien verständlich', async () => {
+    await renderWithStorage(<HomePage />);
+    await screen.findByText('Noch keine Quiz vorhanden.');
+    await userEvent.upload(screen.getByLabelText('Quiz importieren'), new File(['hallo'], 'notiz.zip', { type: 'application/zip' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('„notiz.zip“ ist keine ZIP-Datei.');
+    expect(screen.getByText('Noch keine Quiz vorhanden.')).toBeInTheDocument();
   });
 });

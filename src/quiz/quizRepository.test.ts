@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createMemoryDatabase } from '../storage/memoryDatabase';
 import type { Database } from '../storage/types';
 import { createQuizRepository, type QuizRepository } from './quizRepository';
+import { toQuizContent, type QuizContent } from './model';
 
 let db: Database;
 let repo: QuizRepository;
@@ -419,5 +420,87 @@ describe('QuizRepository – Multiple Choice', () => {
 
     await repo.deleteQuestion(q.id);
     expect(await db.query('SELECT COUNT(*) AS n FROM question_option')).toEqual([{ n: 0 }]);
+  });
+});
+
+describe('QuizRepository – Quiz aus Inhalt anlegen (Import)', () => {
+  const insertMedia = (id: string) =>
+    db.run('INSERT INTO media (id, path, mime, size, original_name, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+      id,
+      `media/${id}`,
+      'image/png',
+      1,
+      `${id}.png`,
+      '2026-11-29T00:00:00Z',
+    ]);
+
+  const content: QuizContent = {
+    title: 'Import',
+    intro: 'Hallo',
+    outro: null,
+    rounds: [
+      {
+        title: 'R1',
+        intro: '',
+        questions: [
+          { type: 'open', text: 'Wer?', answer: 'Ich', mediaId: null, options: [], images: [] },
+          {
+            type: 'choice',
+            text: 'MC',
+            answer: '',
+            mediaId: null,
+            options: [
+              { text: 'a', correct: false },
+              { text: 'b', correct: true },
+            ],
+            images: [],
+          },
+          {
+            type: 'image',
+            text: 'Bild',
+            answer: '',
+            mediaId: null,
+            options: [],
+            images: [
+              { mediaId: 'm1', answer: 'x' },
+              { mediaId: 'm1', answer: 'y' },
+            ],
+          },
+          { type: 'video', text: 'Video', answer: 'v', mediaId: 'm2', options: [], images: [] },
+        ],
+      },
+      { title: 'R2', intro: 'Leer', questions: [] },
+    ],
+  };
+
+  it('legt alles mit neuen IDs und fortlaufenden Positionen an', async () => {
+    await insertMedia('m1');
+    await insertMedia('m2');
+    const quiz = await repo.createFromContent(content);
+    const tree = (await repo.get(quiz.id))!;
+
+    expect(toQuizContent(tree)).toEqual(content);
+    expect(tree.rounds.map((r) => r.position)).toEqual([0, 1]);
+    expect(tree.rounds[0].questions.map((q) => q.position)).toEqual([0, 1, 2, 3]);
+    expect(tree.rounds[0].questions[1].options.map((o) => o.position)).toEqual([0, 1]);
+    const ids = [tree.id, ...tree.rounds.map((r) => r.id), ...tree.rounds.flatMap((r) => r.questions.map((q) => q.id))];
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(tree.createdAt).toBe(tree.updatedAt);
+  });
+
+  it('legt jedes Mal eine eigene Kopie an', async () => {
+    await insertMedia('m1');
+    await insertMedia('m2');
+    const a = await repo.createFromContent(content);
+    const b = await repo.createFromContent(content);
+    expect(a.id).not.toBe(b.id);
+    expect(await repo.list()).toHaveLength(2);
+  });
+
+  it('legt nichts an, wenn ein Medium fehlt (eine Transaktion)', async () => {
+    await insertMedia('m1');
+    await expect(repo.createFromContent(content)).rejects.toThrow();
+    expect(await repo.list()).toEqual([]);
+    expect(await db.query('SELECT COUNT(*) AS n FROM question')).toEqual([{ n: 0 }]);
   });
 });

@@ -47,6 +47,18 @@ Prototyp auf Branch `worktree-prototype-storage` (`prototypes/storage-spike/`).
 - Ein Quiz wird als `.zip` exportiert: JSON (inkl. Schema-Version) + Mediendateien.
 - Import legt **immer eine Kopie** an (neue IDs), kein Zusammenführen/Überschreiben.
 
+Umsetzung (Etappe 8):
+
+- **Bedienung:** „Exportieren“ in der Quizliste und im Editor-Kopf, Dateiname = Quizname (`Kneipenquiz.zip`). „Quiz importieren“ auf der Startseite.
+- **Aufbau des ZIP:** `quiz.json` + `media/<id>` je benutztem Medium (gemeinsam genutzte Medien nur einmal). Unkomprimiert („stored“) – Medien sind schon komprimiert, und große Videos werden so beim Export nicht in den RAM geladen. Archive bis 4 GB (kein ZIP64).
+- **`quiz.json`:** `format: "pubquiz-generator"`, `schemaVersion` (= Datenbank-Schema), `exportedAt`, Quiz ohne IDs (Reihenfolge = Array-Reihenfolge), Fragen verweisen per relativem Pfad auf `media`; Medienliste mit MIME-Typ und Original-Dateiname.
+- **Import:**
+  - Auch Medien bekommen neue IDs und eigene Dateien – das importierte Quiz ist völlig unabhängig.
+  - Der Titel bleibt unverändert; ein zweiter Import derselben Datei ergibt ein zweites Quiz gleichen Namens.
+  - Unvollständige Entwürfe sind erlaubt (wie im Editor). Abgelehnt werden: keine ZIP-Datei, kein Quiz-Export, Export aus einer neueren App-Version (höhere Schema-Version), beschädigter Export (fehlende Datei, unbekannter Fragetyp, mehr als 6 Optionen/Bilder, mehrere richtige Optionen, Medium passt nicht zum Fragetyp).
+  - Alles oder nichts: Schlägt der Import fehl, bleiben weder Quiz noch Mediendateien zurück.
+  - Neu gepackte ZIPs (z. B. mit Finder/Explorer, „deflate“) werden ebenfalls gelesen.
+
 ## 3. Datenstruktur
 
 ```
