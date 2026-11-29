@@ -6,15 +6,17 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:e2e": "VITE_E2E=1 vite build",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "icons": "node scripts/make-icons.cjs",
-    "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e"
+    "check": "npm run typecheck && npm run test && npm run test:e2e && npm run build"
   },
   "dependencies": {
+    "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
