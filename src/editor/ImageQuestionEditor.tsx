@@ -5,6 +5,8 @@ import { releaseMediaUrl, useMediaUrl } from '../storage/mediaUrl';
 import { useStorage } from '../storage/StorageProvider';
 import { t } from '../strings/de';
 import { AutoSaveField } from './AutoSaveField';
+import { DragHandle, SortableList, type DragHandleProps } from './SortableList';
+import { fieldId } from '../quiz/fieldIds';
 
 /** Bilder einer Bildfrage: hochladen (1–6), Antwort pro Bild, entfernen. */
 export function ImageQuestionEditor({ question, onChanged }: { question: Question; onChanged: () => Promise<void> }) {
@@ -61,9 +63,18 @@ export function ImageQuestionEditor({ question, onChanged }: { question: Questio
       <small className="field__hint">{t.quiz.imagesHint}</small>
       {images.length === 0 && <p className="muted">{t.quiz.noImages}</p>}
       <div className="image-list">
-        {images.map((img, i) => (
-          <ImageRow key={img.id} image={img} letter={labelled ? optionLetter(i) : null} onRemove={() => remove(img)} />
-        ))}
+        <SortableList
+          items={images}
+          onReorder={async (ids) => {
+            await quizzes.reorderImages(question.id, ids);
+            await onChanged();
+          }}
+          itemProps={() => ({ className: 'image-row' })}
+        >
+          {(img, i, handle) => (
+            <ImageRow image={img} letter={labelled ? optionLetter(i) : null} handle={handle} onRemove={() => remove(img)} />
+          )}
+        </SortableList>
       </div>
       {errors.length > 0 && (
         <ul className="warning" role="alert">
@@ -76,6 +87,7 @@ export function ImageQuestionEditor({ question, onChanged }: { question: Questio
       <label className={`button button--small${free <= 0 || busy ? ' button--disabled' : ''}`}>
         {t.quiz.addImages}
         <input
+          id={fieldId.questionImages(question.id)}
           className="visually-hidden"
           type="file"
           multiple
@@ -91,16 +103,28 @@ export function ImageQuestionEditor({ question, onChanged }: { question: Questio
   );
 }
 
-function ImageRow({ image, letter, onRemove }: { image: QuestionImage; letter: string | null; onRemove: () => void }) {
+function ImageRow({
+  image,
+  letter,
+  handle,
+  onRemove,
+}: {
+  image: QuestionImage;
+  letter: string | null;
+  handle: DragHandleProps;
+  onRemove: () => void;
+}) {
   const { quizzes } = useStorage();
   const url = useMediaUrl(image.mediaId);
   return (
-    <div className="image-row">
+    <>
+      <DragHandle label={t.sortable.moveImage(letter)} {...handle} />
       <div className="image-row__thumb">
         {url && <img src={url} alt={t.quiz.imageLabel(letter)} />}
         {letter && <span className="image-row__letter">{letter}</span>}
       </div>
       <AutoSaveField
+        id={fieldId.imageAnswer(image.id)}
         label={t.quiz.imageAnswer(letter)}
         value={image.answer}
         onSave={(answer) => quizzes.updateImage(image.id, { answer })}
@@ -108,6 +132,6 @@ function ImageRow({ image, letter, onRemove }: { image: QuestionImage; letter: s
       <button className="button button--danger button--small" aria-label={t.quiz.deleteImage(letter)} onClick={onRemove}>
         ×
       </button>
-    </div>
+    </>
   );
 }

@@ -7,6 +7,7 @@ import { releaseMediaUrl, useMediaUrl } from '../storage/mediaUrl';
 import { useStorage } from '../storage/StorageProvider';
 import { t } from '../strings/de';
 import { AutoSaveField } from './AutoSaveField';
+import { fieldId } from '../quiz/fieldIds';
 
 type Kind = 'video' | 'sound';
 
@@ -66,6 +67,7 @@ export function MediaQuestionEditor({ question, onChanged }: { question: Questio
     <label className={`button button--small${busy ? ' button--disabled' : ''}`}>
       {label}
       <input
+        id={fieldId.questionMedia(question.id)}
         className="visually-hidden"
         type="file"
         accept={acceptAttribute(kind)}
@@ -129,7 +131,10 @@ export function MediaQuestionEditor({ question, onChanged }: { question: Questio
           </p>
         )}
       </fieldset>
-      <AutoSaveField label={t.quiz.questionAnswer} value={question.answer} onSave={(answer) => quizzes.updateQuestion(question.id, { answer })} />
+      <AutoSaveField
+        id={fieldId.questionAnswer(question.id)}
+        label={t.quiz.questionAnswer}
+        value={question.answer} onSave={(answer) => quizzes.updateQuestion(question.id, { answer })} />
     </>
   );
 }

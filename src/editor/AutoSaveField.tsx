@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useEditorRefresh } from './EditorContext';
 
 type Props = {
+  /** Stabile DOM-ID, z. B. für den Sprung aus der Problemliste. */
+  id?: string;
   label: string;
   value: string;
   onSave: (value: string) => Promise<void> | void;
@@ -16,8 +19,12 @@ type Props = {
  * Textfeld, das selbst speichert: kurz nach dem Tippen und spätestens beim Verlassen.
  * Solange das Feld fokussiert ist, überschreiben neue `value`-Props den Entwurf nicht.
  */
-export function AutoSaveField({ label, value, onSave, multiline, placeholder, hint, autoFocus, debounceMs = 600 }: Props) {
-  const id = useId();
+export function AutoSaveField({ id: fixedId, label, value, onSave, multiline, placeholder, hint, autoFocus, debounceMs = 600 }: Props) {
+  const generatedId = useId();
+  const id = fixedId ?? generatedId;
+  const refresh = useEditorRefresh();
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
   const [draft, setDraft] = useState(value);
   const focused = useRef(false);
   const saved = useRef(value);
@@ -36,7 +43,7 @@ export function AutoSaveField({ label, value, onSave, multiline, placeholder, hi
     clearTimeout(timer.current);
     if (next === saved.current) return;
     saved.current = next;
-    void saveRef.current(next);
+    void Promise.resolve(saveRef.current(next)).then(() => refreshRef.current?.());
   };
 
   // Beim Verlassen der Seite (z. B. Wechsel in die Präsentation) nichts verlieren
@@ -52,12 +59,17 @@ export function AutoSaveField({ label, value, onSave, multiline, placeholder, hi
     onFocus: () => {
       focused.current = true;
     },
-    onBlur: () => {
+    // Text direkt aus dem Feld lesen: Beim schnellen Einfügen + Weiterspringen kann das Verlassen
+    // eintreffen, bevor React den neuen Text verarbeitet hat – `draft` wäre dann noch alt und die
+    // Eingabe ginge verloren.
+    onBlur: (e: { currentTarget: { value: string } }) => {
       focused.current = false;
-      flush(draft);
+      draftRef.current = e.currentTarget.value;
+      flush(e.currentTarget.value);
     },
     onChange: (e: { target: { value: string } }) => {
       const next = e.target.value;
+      draftRef.current = next;
       setDraft(next);
       clearTimeout(timer.current);
       timer.current = setTimeout(() => flush(next), debounceMs);

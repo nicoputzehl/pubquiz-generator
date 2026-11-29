@@ -3,6 +3,8 @@ import { MAX_OPTIONS, MIN_OPTIONS, optionLetter, type Question } from '../quiz/m
 import { useStorage } from '../storage/StorageProvider';
 import { t } from '../strings/de';
 import { AutoSaveField } from './AutoSaveField';
+import { DragHandle, SortableList } from './SortableList';
+import { fieldId } from '../quiz/fieldIds';
 
 /** Optionen einer Multiple-Choice-Frage: Text, „richtig“-Markierung, hinzufügen/löschen. */
 export function ChoiceOptionsEditor({ question, onChanged }: { question: Question; onChanged: () => Promise<void> }) {
@@ -34,12 +36,22 @@ export function ChoiceOptionsEditor({ question, onChanged }: { question: Questio
     <fieldset className="options">
       <legend>{t.quiz.options}</legend>
       <small className="field__hint">{t.quiz.optionsHint}</small>
-      {options.map((o, i) => {
+      <SortableList
+        items={options}
+        onReorder={async (ids) => {
+          await quizzes.reorderOptions(question.id, ids);
+          await onChanged();
+        }}
+        itemProps={(o) => ({ className: `option-row${isCorrect(o.id, o.correct) ? ' option-row--correct' : ''}` })}
+      >
+        {(o, i, handle) => {
         const letter = optionLetter(i);
         const correct = isCorrect(o.id, o.correct);
         return (
-          <div key={o.id} className={`option-row${correct ? ' option-row--correct' : ''}`}>
+          <>
+            <DragHandle label={t.sortable.moveOption(letter)} {...handle} />
             <input
+              id={fieldId.optionCorrect(o.id)}
               type="radio"
               name={`correct-${question.id}`}
               checked={correct}
@@ -47,6 +59,7 @@ export function ChoiceOptionsEditor({ question, onChanged }: { question: Questio
               onChange={() => void markCorrect(o.id)}
             />
             <AutoSaveField
+              id={fieldId.optionText(o.id)}
               label={t.quiz.option(letter)}
               value={o.text}
               autoFocus={focusId === o.id}
@@ -63,9 +76,10 @@ export function ChoiceOptionsEditor({ question, onChanged }: { question: Questio
             >
               ×
             </button>
-          </div>
+          </>
         );
-      })}
+        }}
+      </SortableList>
       {!hasCorrect && (
         <p className="warning" role="status">
           {t.quiz.noCorrectOption}

@@ -182,6 +182,131 @@ describe('QuizRepository – Bildfrage', () => {
   });
 });
 
+describe('QuizRepository – Umsortieren', () => {
+  it('sortiert Runden, Fragen, Optionen und Bilder um', async () => {
+    const quiz = await repo.create('Q');
+    const r1 = await repo.addRound(quiz.id, 'A');
+    const r2 = await repo.addRound(quiz.id, 'B');
+    const q1 = await repo.addQuestion(r1.id);
+    const q2 = await repo.addQuestion(r1.id);
+    const mc = await repo.addQuestion(r1.id, 'choice');
+    const extra = await repo.addOption(mc.id);
+
+    await repo.reorderRounds(quiz.id, [r2.id, r1.id]);
+    await repo.reorderQuestions(r1.id, [mc.id, q1.id, q2.id]);
+    await repo.reorderOptions(mc.id, [extra.id, mc.options[1].id, mc.options[0].id]);
+
+    const tree = (await repo.get(quiz.id))!;
+    expect(tree.rounds.map((r) => r.title)).toEqual(['B', 'A']);
+    expect(tree.rounds[1].questions.map((q) => q.id)).toEqual([mc.id, q1.id, q2.id]);
+    expect(tree.rounds[1].questions[0].options.map((o) => o.id)).toEqual([extra.id, mc.options[1].id, mc.options[0].id]);
+  });
+
+  it('sortiert Bilder um', async () => {
+    const quiz = await repo.create('Q');
+    const q = await repo.addQuestion((await repo.addRound(quiz.id)).id, 'image');
+    for (const id of ['m1', 'm2']) {
+      await db.run('INSERT INTO media (id, path, mime, size, original_name, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+        id,
+        `media/${id}`,
+        'image/png',
+        1,
+        id,
+        'x',
+      ]);
+    }
+    const a = await repo.addImage(q.id, 'm1');
+    const b = await repo.addImage(q.id, 'm2');
+    await repo.reorderImages(q.id, [b.id, a.id]);
+    expect((await repo.get(quiz.id))!.rounds[0].questions[0].images.map((i) => i.mediaId)).toEqual(['m2', 'm1']);
+  });
+
+  it('lehnt Reihenfolgen ab, die nicht genau zu den gespeicherten Daten passen', async () => {
+    const quiz = await repo.create('Q');
+    const r1 = await repo.addRound(quiz.id);
+    const r2 = await repo.addRound(quiz.id);
+    const other = await repo.addRound((await repo.create('anderes')).id);
+    for (const ids of [[r1.id], [r1.id, r2.id, r2.id], [r1.id, other.id], [r1.id, r2.id, 'neu']]) {
+      await expect(repo.reorderRounds(quiz.id, ids)).rejects.toThrow('Reihenfolge passt nicht');
+    }
+    expect((await repo.get(quiz.id))!.rounds.map((r) => r.id)).toEqual([r1.id, r2.id]);
+  });
+});
+
+describe('QuizRepository – Frage duplizieren', () => {
+  it('kopiert eine Frage direkt hinter das Original', async () => {
+    const quiz = await repo.create('Q');
+    const r = await repo.addRound(quiz.id);
+    const a = await repo.addQuestion(r.id);
+    const b = await repo.addQuestion(r.id);
+    const c = await repo.addQuestion(r.id);
+    await repo.updateQuestion(b.id, { text: 'Hauptstadt?', answer: 'Paris' });
+
+    const copy = await repo.duplicateQuestion(b.id);
+    const questions = (await repo.get(quiz.id))!.rounds[0].questions;
+    expect(questions.map((q) => q.id)).toEqual([a.id, b.id, copy.id, c.id]);
+    expect(questions[2]).toMatchObject({ text: 'Hauptstadt?', answer: 'Paris', type: 'open' });
+    expect(copy.id).not.toBe(b.id);
+  });
+
+  it('kopiert MC-Optionen inklusive richtiger Markierung – unabhängig vom Original', async () => {
+    const quiz = await repo.create('Q');
+    const q = await repo.addQuestion((await repo.addRound(quiz.id)).id, 'choice');
+    await repo.updateOption(q.options[0].id, { text: 'Lyon' });
+    await repo.updateOption(q.options[1].id, { text: 'Paris' });
+    await repo.setCorrectOption(q.options[1].id);
+
+    const copy = await repo.duplicateQuestion(q.id);
+    await repo.setCorrectOption(copy.options[0].id); // Kopie ändern
+    const [orig, dup] = (await repo.get(quiz.id))!.rounds[0].questions;
+    expect(orig.options.map((o) => [o.text, o.correct])).toEqual([
+      ['Lyon', false],
+      ['Paris', true],
+    ]);
+    expect(dup.options.map((o) => [o.text, o.correct])).toEqual([
+      ['Lyon', true],
+      ['Paris', false],
+    ]);
+  });
+
+  it('Bild- und Medienfragen teilen sich die Mediendateien mit dem Original', async () => {
+    const quiz = await repo.create('Q');
+    const r = await repo.addRound(quiz.id);
+    await db.run('INSERT INTO media (id, path, mime, size, original_name, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+      'm1',
+      'media/m1',
+      'image/png',
+      1,
+      'a',
+      'x',
+    ]);
+    await db.run('INSERT INTO media (id, path, mime, size, original_name, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+      'v1',
+      'media/v1',
+      'video/mp4',
+      1,
+      'v',
+      'x',
+    ]);
+    const img = await repo.addQuestion(r.id, 'image');
+    const pic = await repo.addImage(img.id, 'm1');
+    await repo.updateImage(pic.id, { answer: 'Einstein' });
+    const vid = await repo.addQuestion(r.id, 'video');
+    await repo.setQuestionMedia(vid.id, 'v1');
+
+    const imgCopy = await repo.duplicateQuestion(img.id);
+    const vidCopy = await repo.duplicateQuestion(vid.id);
+    expect(imgCopy.images).toEqual([expect.objectContaining({ mediaId: 'm1', answer: 'Einstein' })]);
+    expect(vidCopy.mediaId).toBe('v1');
+
+    // Original löschen → Medium wird von der Kopie weiter benutzt
+    await repo.deleteQuestion(img.id);
+    await repo.deleteQuestion(vid.id);
+    const refs = await db.query('SELECT COUNT(*) AS n FROM media WHERE id IN (SELECT media_id FROM question_image UNION SELECT media_id FROM question WHERE media_id IS NOT NULL)');
+    expect(refs).toEqual([{ n: 2 }]);
+  });
+});
+
 describe('QuizRepository – Video- und Soundfrage', () => {
   const media = async (id: string) =>
     db.run('INSERT INTO media (id, path, mime, size, original_name, created_at) VALUES (?, ?, ?, ?, ?, ?)', [

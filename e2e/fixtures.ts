@@ -15,7 +15,11 @@ import path from 'node:path';
 export const test = base.extend({
   context: async ({ playwright, browserName, baseURL }, use) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), `pubquiz-e2e-${browserName}-`));
-    const context = await playwright[browserName].launchPersistentContext(dir, { baseURL });
+    const context = await playwright[browserName].launchPersistentContext(dir, {
+      baseURL,
+      // keine Testtöne aus den Lautsprechern
+      ...(browserName === 'chromium' ? { args: ['--mute-audio'] } : {}),
+    });
     await use(context);
     await context.close();
     fs.rmSync(dir, { recursive: true, force: true });
