@@ -8,10 +8,13 @@ als falsch, wird zuerst `SPEC.md` angepasst, dann der Code.
 
 - Vite + React + TypeScript, `vite-plugin-pwa` (Update nur auf Bestätigung, siehe SPEC §1)
 - Test-Setup (Vitest + Testing Library; Playwright für E2E in Chromium und WebKit)
-- GitHub-Repo, GitHub Action → GitHub Pages, feste Domain festlegen
+- GitHub-Repo, GitHub Action → GitHub Pages (zunächst Standard-URL `*.github.io`)
+- Vite `base` und PWA-Scope so konfigurieren, dass ein späterer Wechsel auf eine Subdomain nur eine Config-Zeile + `CNAME` ist
 - Zentrales Strings-Modul (Deutsch), Farben als CSS-Variablen
 
-**Fertig, wenn:** leere App ist über die feste Domain installierbar und startet offline.
+**Fertig, wenn:** leere App ist über GitHub Pages installierbar und startet offline.
+
+**Später (vor echten Daten):** Subdomain von `nicoputzehl.de` einrichten (DNS-CNAME → GitHub Pages, `CNAME`-Datei, HTTPS erzwingen).
 
 ## Etappe 2 – Speicher-Schicht
 

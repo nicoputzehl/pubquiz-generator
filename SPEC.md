@@ -14,6 +14,7 @@ Stand: 2026-11-29. Ergebnis der Planungsrunde auf Basis von `IDEA.md`.
   - Kein React Native / Expo (keine Mobile-Zielplattform).
 - **Hosting:** statisch auf GitHub Pages, Deployment per GitHub Action.
   - Feste Domain (idealerweise eigene Domain), da lokale Daten an den Origin gebunden sind – ein URL-Wechsel bedeutet leere Daten. Domain festlegen, bevor echte Daten angelegt werden.
+    - Geplant: eine Subdomain von `nicoputzehl.de` (noch offen). Bis dahin läuft die App unter der GitHub-Pages-Standard-URL – dort nur Testdaten anlegen.
   - Keine Server-Logik, keine Datenübertragung, keine Accounts.
 - **App-Updates:** Neue Version wird im Hintergrund geladen und nur nach Bestätigung aktiviert („Neue Version verfügbar – neu laden“). Dieser Hinweis wird während einer laufenden Präsentation nie angezeigt.
 - **Sprache:** UI nur Deutsch. Alle UI-Texte zentral halten (z. B. ein Strings-Modul), damit Mehrsprachigkeit später nachrüstbar ist.
