@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { t } from '../strings/de';
+import { createQuizRepository, type QuizRepository } from '../quiz/quizRepository';
 import { createMediaRepository, type MediaRepository } from './mediaRepository';
-import { createOpfsMediaStore } from './mediaStore';
+import { createOpfsMediaStore, type MediaStore } from './mediaStore';
 import { requestPersistence } from './persistence';
 import { startWorkerDatabase } from './workerDatabase';
 import { StorageError, type Database, type DbInfo, type StorageErrorCode } from './types';
@@ -10,7 +11,13 @@ export type Storage = {
   db: Database;
   info: DbInfo;
   media: MediaRepository;
+  quizzes: QuizRepository;
 };
+
+/** Baut alle Repositories auf einer Datenbank auf – auch für Tests mit In-Memory-DB. */
+export function createStorage(db: Database, info: DbInfo, mediaStore: MediaStore): Storage {
+  return { db, info, media: createMediaRepository(db, mediaStore), quizzes: createQuizRepository(db) };
+}
 
 const StorageContext = createContext<Storage | null>(null);
 
@@ -25,7 +32,7 @@ let browserStorage: Promise<Storage> | undefined;
 export function openBrowserStorage(): Promise<Storage> {
   browserStorage ??= (async () => {
     const { db, info } = await startWorkerDatabase();
-    const storage: Storage = { db, info, media: createMediaRepository(db, createOpfsMediaStore()) };
+    const storage = createStorage(db, info, createOpfsMediaStore());
     void requestPersistence().catch(() => {});
     if (import.meta.env.VITE_E2E) (window as unknown as { __storage: Storage }).__storage = storage;
     return storage;

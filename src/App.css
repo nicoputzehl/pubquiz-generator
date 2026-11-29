@@ -23,7 +23,8 @@
   gap: 8px;
 }
 
-.app__nav button {
+.app__nav a {
+  text-decoration: none;
   padding: 6px 14px;
   border: 1px solid var(--color-text-muted);
   border-radius: calc(var(--radius) / 2);
@@ -31,7 +32,7 @@
   color: var(--color-text);
 }
 
-.app__nav button[aria-current='page'] {
+.app__nav a[aria-current='page'] {
   border-color: var(--color-accent);
   background: var(--color-accent);
   color: var(--color-accent-text);

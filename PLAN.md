@@ -4,7 +4,7 @@ Grundlage: `SPEC.md`. Jede Etappe ist ein vertikaler Schnitt, der am Ende benutz
 Umsetzung test-first; nach jeder Etappe Review gegen die Spec. Erweist sich beim Bauen etwas
 als falsch, wird zuerst `SPEC.md` angepasst, dann der Code.
 
-## Etappe 1 – Projekt-Setup & Deployment
+## ✅ Etappe 1 – Projekt-Setup & Deployment
 
 - Vite + React + TypeScript, `vite-plugin-pwa` (Update nur auf Bestätigung, siehe SPEC §1)
 - Test-Setup (Vitest + Testing Library; Playwright für E2E in Chromium und WebKit)
@@ -16,7 +16,7 @@ als falsch, wird zuerst `SPEC.md` angepasst, dann der Code.
 
 **Später (vor echten Daten):** Subdomain von `nicoputzehl.de` einrichten (DNS-CNAME → GitHub Pages, `CNAME`-Datei, HTTPS erzwingen).
 
-## Etappe 2 – Speicher-Schicht
+## ✅ Etappe 2 – Speicher-Schicht
 
 - SQLite-WASM im Worker (`opfs-sahpool`), typisierte Worker-RPC
 - Schema mit Version + Migrationen; UUIDs; relative Medienpfade
@@ -25,7 +25,7 @@ als falsch, wird zuerst `SPEC.md` angepasst, dann der Code.
 
 **Fertig, wenn:** Daten und Medien überstehen Reload und Offline-Start (E2E-Test).
 
-## Etappe 3 – Erster Durchstich: offene Frage + Präsentation
+## ✅ Etappe 3 – Erster Durchstich: offene Frage + Präsentation
 
 - Quiz / Runde / offene Frage anlegen, bearbeiten, löschen
 - Info-Texte (Quiz-Erklärung, Runden-Erklärung, Abschluss) mit einfachem Markdown

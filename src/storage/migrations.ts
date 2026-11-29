@@ -27,6 +27,41 @@ export const migrations: Migration[] = [
       );
     `,
   },
+  {
+    version: 2,
+    name: 'quiz-round-question',
+    // Fragetyp ohne CHECK-Constraint: SQLite kann CHECKs nicht nachträglich ändern,
+    // neue Typen (MC, Bild, …) kommen in späteren Etappen. Validierung übernimmt die App.
+    sql: `
+      CREATE TABLE quiz (
+        id         TEXT PRIMARY KEY,
+        title      TEXT NOT NULL DEFAULT '',
+        intro      TEXT NOT NULL DEFAULT '',   -- Markdown, leer = kein Erklärungs-Screen
+        outro      TEXT,                       -- Markdown, NULL = Standard-Abschlusstext
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE round (
+        id       TEXT PRIMARY KEY,
+        quiz_id  TEXT NOT NULL REFERENCES quiz(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        title    TEXT NOT NULL DEFAULT '',
+        intro    TEXT NOT NULL DEFAULT ''      -- Markdown, leer = kein Erklärungs-Screen
+      );
+      CREATE INDEX round_by_quiz ON round (quiz_id, position);
+
+      CREATE TABLE question (
+        id       TEXT PRIMARY KEY,
+        round_id TEXT NOT NULL REFERENCES round(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        type     TEXT NOT NULL,                -- 'open' (weitere Typen folgen)
+        text     TEXT NOT NULL DEFAULT '',
+        answer   TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX question_by_round ON question (round_id, position);
+    `,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = migrations[migrations.length - 1].version;

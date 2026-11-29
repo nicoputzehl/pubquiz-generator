@@ -30,7 +30,7 @@ describe('SettingsPage', () => {
     expect(await screen.findByText('2,0 KB von 1,0 GB belegt')).toBeInTheDocument();
     expect(screen.getByTestId('persist-status')).toHaveTextContent('Daten werden dauerhaft gespeichert.');
     expect(screen.getByTestId('media-totals')).toHaveTextContent('2 Mediendateien (1,5 KB)');
-    expect(screen.getByTestId('db-info')).toHaveTextContent('SQLite 3.54.1 · Schema-Version 1');
+    expect(screen.getByTestId('db-info')).toHaveTextContent('SQLite 3.54.1 · Schema-Version 2');
   });
 
   it('bietet bei nicht dauerhaftem Speicher eine erneute Anfrage an', async () => {

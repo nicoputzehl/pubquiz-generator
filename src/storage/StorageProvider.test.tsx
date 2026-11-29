@@ -17,7 +17,7 @@ describe('StorageProvider', () => {
       </StorageProvider>,
     );
     expect(screen.getByText('Speicher wird geöffnet …')).toBeInTheDocument();
-    expect(await screen.findByText('Schema 1')).toBeInTheDocument();
+    expect(await screen.findByText('Schema 2')).toBeInTheDocument();
   });
 
   it('erklärt, wenn die App schon in einem anderen Fenster offen ist', async () => {
