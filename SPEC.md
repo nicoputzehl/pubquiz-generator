@@ -81,7 +81,7 @@ Jede Frage hat einen **Pflicht-Fragetext**.
   - Audio: MP3, M4A, OGG, WAV
   - Video: MP4 (H.264), WebM
 - Keine harte Größengrenze; Warnung ab ca. 200 MB pro Datei.
-- Video/Sound: Wiedergabe **startet manuell** (Klick/Leertaste), beliebig wiederholbar.
+- Video/Sound: Wiedergabe **startet manuell** (Leertaste, `P` oder Klick auf den Player), beliebig wiederholbar (`R` = von vorn). Siehe §6 Steuerung.
 - Kein Ausschnitt (Start-/Endzeit) in v1.
 
 ## 5. Quizverwaltung
@@ -130,7 +130,8 @@ Probleme werden als Liste angezeigt, mit Sprung zum betroffenen Feld.
 
 ### Steuerung
 
-- Vor/zurück jederzeit per Pfeiltasten, Klick oder Presenter-Clicker – auch während der Auflösung.
+- Vor/zurück jederzeit per Pfeiltasten, Enter, Klick oder Presenter-Clicker (PageUp/PageDown) – auch während der Auflösung.
+- Leertaste: auf Folien ohne Medium „weiter“; auf Video-/Sound-Folien abspielen/pausieren (ebenso `P` oder Klick auf den Player). `R` spielt von vorn. Ein Klick neben den Player schaltet weiter.
 - Sprungliste zu Runden/Fragen über `Esc` oder `G` (im Vollbild beendet der Browser mit `Esc` zuerst das Vollbild, daher `G` als Alternative).
 - Vollbild per F11, Taste `F` oder Button in der Sprungliste.
 

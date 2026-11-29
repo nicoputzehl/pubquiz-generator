@@ -1,5 +1,6 @@
 import type { Database, SqlValue, Statement } from '../storage/types';
 import {
+  isMediaQuestion,
   MAX_IMAGES,
   MAX_OPTIONS,
   MIN_OPTIONS,
@@ -20,7 +21,15 @@ import {
 
 type QuizRow = { id: string; title: string; intro: string; outro: string | null; created_at: string; updated_at: string };
 type RoundRow = { id: string; quiz_id: string; position: number; title: string; intro: string };
-type QuestionRow = { id: string; round_id: string; position: number; type: string; text: string; answer: string };
+type QuestionRow = {
+  id: string;
+  round_id: string;
+  position: number;
+  type: string;
+  text: string;
+  answer: string;
+  media_id: string | null;
+};
 type OptionRow = { id: string; question_id: string; position: number; text: string; is_correct: number };
 type ImageRow = { id: string; question_id: string; position: number; media_id: string; answer: string };
 
@@ -64,6 +73,7 @@ const toQuestion = (r: QuestionRow): Question => ({
   type: r.type as Question['type'],
   text: r.text,
   answer: r.answer,
+  mediaId: r.media_id ?? null,
   options: [],
   images: [],
 });
@@ -252,7 +262,17 @@ export function createQuizRepository(db: Database, deps: { uuid?: () => string; 
         'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM question WHERE round_id = ?',
         [roundId],
       );
-      const question: Question = { id: uuid(), roundId, position: next, type, text: '', answer: '', options: [], images: [] };
+      const question: Question = {
+        id: uuid(),
+        roundId,
+        position: next,
+        type,
+        text: '',
+        answer: '',
+        mediaId: null,
+        options: [],
+        images: [],
+      };
       const optionInserts = type === 'choice' ? Array.from({ length: MIN_OPTIONS }, (_, i) => insertOption(question.id, i)) : [];
       question.options = optionInserts.map((o) => o.option);
       await db.batch([
@@ -274,6 +294,22 @@ export function createQuizRepository(db: Database, deps: { uuid?: () => string; 
 
     async deleteQuestion(id: string): Promise<void> {
       await db.batch([touchQuizOfQuestion(id), { sql: 'DELETE FROM question WHERE id = ?', bind: [id] }]);
+    },
+
+    /**
+     * Setzt (oder entfernt mit `null`) das Medium einer Video-/Soundfrage.
+     * Ein ersetztes Medium räumt MediaRepository.removeUnreferenced() weg.
+     */
+    async setQuestionMedia(questionId: string, mediaId: string | null): Promise<void> {
+      const [row] = await db.query<{ type: string }>('SELECT type FROM question WHERE id = ?', [questionId]);
+      if (!row) return;
+      if (!isMediaQuestion(row.type as QuestionType)) {
+        throw new QuizRuleError('Nur Video- und Soundfragen haben ein eigenes Medium.');
+      }
+      await db.batch([
+        { sql: 'UPDATE question SET media_id = ? WHERE id = ?', bind: [mediaId, questionId] },
+        touchQuizOfQuestion(questionId),
+      ]);
     },
 
     /** Hängt eine leere Option an. Höchstens {@link MAX_OPTIONS}. */

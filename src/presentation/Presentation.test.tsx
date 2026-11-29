@@ -140,6 +140,87 @@ describe('Präsentation', () => {
   });
 });
 
+describe('Präsentation – Video- und Soundfrage', () => {
+  async function mediaQuiz(type: 'video' | 'sound', withMedia = true) {
+    storage = await memoryStorage();
+    const quiz = await storage.quizzes.create('Medien');
+    quizId = quiz.id;
+    const r = await storage.quizzes.addRound(quiz.id);
+    const q = await storage.quizzes.addQuestion(r.id, type);
+    await storage.quizzes.updateQuestion(q.id, { text: 'Aus welchem Film?', answer: 'Titanic' });
+    if (withMedia) {
+      const m = await storage.media.add(new File(['x'], 'clip', { type: type === 'video' ? 'video/mp4' : 'audio/mpeg' }));
+      await storage.quizzes.setQuestionMedia(q.id, m.id);
+    }
+  }
+  const player = () => within(stage()).getByRole('button', { name: /^(Video|Audio):/ });
+  const mediaEl = () => stage().querySelector<HTMLMediaElement>('video, audio')!;
+
+  it.each(['video', 'sound'] as const)('%s: startet nicht von selbst; Leertaste spielt/pausiert statt weiterzuschalten', async (type) => {
+    await mediaQuiz(type);
+    await present(2);
+    await waitFor(() => expect(mediaEl()).toHaveAttribute('src', expect.stringMatching(/^blob:/)));
+    expect(mediaEl().paused).toBe(true);
+    expect(player()).toHaveAccessibleName(type === 'video' ? 'Video: Abspielen' : 'Audio: Abspielen');
+
+    await userEvent.keyboard(' ');
+    expect(mediaEl().paused).toBe(false);
+    expect(player()).toHaveAttribute('data-state', 'playing');
+    expect(stepInUrl()).toBe(2); // nicht weitergeschaltet
+
+    await userEvent.keyboard('p');
+    expect(mediaEl().paused).toBe(true);
+    expect(player()).toHaveAttribute('data-state', 'paused');
+  });
+
+  it('Klick auf den Player spielt ab, schaltet aber nicht weiter; R spielt von vorn', async () => {
+    await mediaQuiz('video');
+    await present(2);
+    await waitFor(() => expect(mediaEl()).toHaveAttribute('src'));
+    await userEvent.click(player());
+    expect(mediaEl().paused).toBe(false);
+    expect(stepInUrl()).toBe(2);
+
+    mediaEl().currentTime = 12;
+    mediaEl().pause();
+    await userEvent.keyboard('r');
+    expect(mediaEl().currentTime).toBe(0);
+    expect(mediaEl().paused).toBe(false);
+  });
+
+  it('nach dem Ende: ↺ und erneutes Abspielen von vorn', async () => {
+    await mediaQuiz('sound');
+    await present(2);
+    await waitFor(() => expect(mediaEl()).toHaveAttribute('src'));
+    await userEvent.keyboard(' ');
+    mediaEl().dispatchEvent(new Event('ended'));
+    await waitFor(() => expect(player()).toHaveAccessibleName('Audio: Nochmal abspielen'));
+  });
+
+  it('→ schaltet weiter; Auflösung zeigt Player erneut und die Antwort beim Aufdecken', async () => {
+    await mediaQuiz('video');
+    await present(2);
+    await userEvent.keyboard('{ArrowRight}');
+    expect(stage()).toHaveTextContent('Auflösung Runde 1');
+    // Leertaste auf einer Folie ohne Medium = weiter
+    await userEvent.keyboard(' ');
+    expect(stepInUrl()).toBe(4);
+    expect(screen.queryByTestId('answer')).not.toBeInTheDocument();
+    expect(player()).toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByTestId('answer')).toHaveTextContent('Titanic');
+    expect(player()).toBeInTheDocument(); // in der Auflösung erneut abspielbar
+  });
+
+  it('zeigt einen Hinweis, wenn das Medium fehlt; Leertaste schaltet dann weiter', async () => {
+    await mediaQuiz('sound', false);
+    await present(2);
+    expect(stage()).toHaveTextContent('Medium fehlt');
+    await userEvent.keyboard(' ');
+    expect(stepInUrl()).toBe(3);
+  });
+});
+
 describe('Präsentation – Bildfrage', () => {
   async function imageQuiz(answers: string[]) {
     storage = await memoryStorage();

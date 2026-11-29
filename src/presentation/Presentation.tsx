@@ -7,6 +7,8 @@ import { t } from '../strings/de';
 import { keyAction } from './keys';
 import { slideLabels } from './labels';
 import { SlideView } from './SlideView';
+import type { MediaControls } from './SlidePlayer';
+import { isMediaQuestion } from '../quiz/model';
 import { buildSlides, clampStep, jumpTargets } from './slides';
 import './presentation.css';
 
@@ -20,6 +22,7 @@ export function Presentation({ id, step }: { id: string; step: number }) {
   const [tree, setTree] = useState<QuizTree | null | undefined>(undefined);
   const [jumpOpen, setJumpOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const mediaControls = useRef<MediaControls | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -54,7 +57,18 @@ export function Presentation({ id, step }: { id: string; step: number }) {
         return; // In der Übersicht navigieren Tab/Enter normal
       }
       e.preventDefault();
-      if (action === 'next') go(current + 1);
+      const slide = slides[current];
+      const hasMedia =
+        (slide?.kind === 'question' || slide?.kind === 'answer') &&
+        isMediaQuestion(slide.question.type) &&
+        !!slide.question.mediaId &&
+        !!mediaControls.current;
+      if (action === 'toggleMedia') {
+        if (hasMedia) mediaControls.current!.toggle();
+        else go(current + 1); // Leertaste ohne Medium = weiter
+      } else if (action === 'restartMedia') {
+        if (hasMedia) mediaControls.current!.restart();
+      } else if (action === 'next') go(current + 1);
       else if (action === 'prev') go(current - 1);
       else if (action === 'first') go(0);
       else if (action === 'last') go(slides.length - 1);
@@ -69,6 +83,8 @@ export function Presentation({ id, step }: { id: string; step: number }) {
   useEffect(() => {
     const next = slides[current + 1];
     if (!next || (next.kind !== 'question' && next.kind !== 'answer')) return;
+    // Video/Audio: nur die URL vorbereiten, Laden übernimmt preload="auto" auf der Folie
+    if (next.question.mediaId) void getMediaUrl(media, next.question.mediaId).catch(() => {});
     for (const img of next.question.images) {
       void getMediaUrl(media, img.mediaId)
         .then((url) => {
@@ -108,7 +124,7 @@ export function Presentation({ id, step }: { id: string; step: number }) {
         data-step={current}
         onClick={() => go(current + 1)}
       >
-        <SlideView slide={slides[current]} />
+        <SlideView slide={slides[current]} mediaControls={mediaControls} />
         <div className="stage__progress" aria-hidden="true" style={{ width: `${((current + 1) / slides.length) * 100}%` }} />
       </div>
 

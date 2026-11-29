@@ -89,6 +89,24 @@ describe('MediaRepository', () => {
     expect(orphan.id).not.toBe(used.id);
   });
 
+  it('Video-/Soundfragen halten ihr Medium; Fragen ohne Medium (NULL) stören das Aufräumen nicht', async () => {
+    const quizzes = createQuizRepository(db);
+    const quiz = await quizzes.create('Q');
+    const round = await quizzes.addRound(quiz.id);
+    await quizzes.addQuestion(round.id, 'open'); // media_id = NULL
+    await quizzes.addQuestion(round.id, 'sound'); // noch ohne Medium → NULL
+    const video = await quizzes.addQuestion(round.id, 'video');
+    const clip = await repo.add(file('clip.mp4', 'v', 'video/mp4'));
+    const old = await repo.add(file('alt.mp4', 'v', 'video/mp4'));
+    const orphan = await repo.add(file('weg.mp3', 'a', 'audio/mpeg'));
+    await quizzes.setQuestionMedia(video.id, old.id);
+    await quizzes.setQuestionMedia(video.id, clip.id); // ersetzt → alt.mp4 verwaist
+
+    expect(await repo.removeUnreferenced()).toBe(2);
+    expect((await repo.list()).map((m) => m.originalName)).toEqual(['clip.mp4']);
+    expect(orphan.id).not.toBe(clip.id);
+  });
+
   it('ein benutztes Medium kann nicht direkt gelöscht werden', async () => {
     const quizzes = createQuizRepository(db);
     const quiz = await quizzes.create('Q');

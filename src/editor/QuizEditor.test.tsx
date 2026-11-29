@@ -171,6 +171,82 @@ describe('QuizEditor – Bildfrage', () => {
   });
 });
 
+describe('QuizEditor – Video- und Soundfrage', () => {
+  const user = () => userEvent.setup({ applyAccept: false });
+
+  async function setupMedia(type: 'video' | 'sound', prepare?: (s: Storage, roundId: string) => Promise<void>) {
+    const ctx = await setup(async (s, quizId) => {
+      const r = await s.quizzes.addRound(quizId, 'A');
+      if (prepare) await prepare(s, r.id);
+    });
+    const round = await screen.findByRole('article', { name: 'Runde 1' });
+    if (!prepare) await userEvent.click(within(round).getByRole('button', { name: type === 'video' ? '+ Videofrage' : '+ Soundfrage' }));
+    const question = await within(round).findByRole('listitem', { name: 'Frage 1' });
+    const load = async () => (await ctx.tree())!.rounds[0].questions[0];
+    return { ...ctx, question, load };
+  }
+
+  it('Videofrage: Video auswählen, Vorschau, Antwort speichern', async () => {
+    const { question, load, storage } = await setupMedia('video');
+    expect(within(question).getByText('Videofrage')).toBeInTheDocument();
+    expect(within(question).getByText('Noch kein Video.')).toBeInTheDocument();
+
+    await user().upload(within(question).getByLabelText('Video auswählen'), new File(['vid'], 'clip.mp4', { type: 'video/mp4' }));
+    expect(await within(question).findByLabelText('Vorschau Video')).toHaveAttribute('src', expect.stringMatching(/^blob:/));
+    expect(within(question).getByTestId('media-info')).toHaveTextContent('clip.mp4 · 3 B');
+
+    await userEvent.type(within(question).getByLabelText('Antwort'), 'Titanic');
+    await userEvent.tab();
+    await waitFor(async () => expect(await load()).toMatchObject({ answer: 'Titanic', mediaId: expect.any(String) }));
+    expect((await storage.media.list()).map((m) => m.mime)).toEqual(['video/mp4']);
+  });
+
+  it('Soundfrage: erkennt Audio ohne MIME-Typ an der Endung; Ersetzen räumt die alte Datei weg', async () => {
+    const { question, load, storage } = await setupMedia('sound');
+    await user().upload(within(question).getByLabelText('Audiodatei auswählen'), new File(['a'], 'jingle.wav'));
+    expect(await within(question).findByLabelText('Vorschau Audio')).toBeInTheDocument();
+    expect((await storage.media.list()).map((m) => [m.originalName, m.mime])).toEqual([['jingle.wav', 'audio/wav']]);
+
+    await user().upload(within(question).getByLabelText('Ersetzen'), new File(['bb'], 'song.mp3', { type: 'audio/mpeg' }));
+    await waitFor(() => expect(within(question).getByTestId('media-info')).toHaveTextContent('song.mp3'));
+    expect((await storage.media.list()).map((m) => m.originalName)).toEqual(['song.mp3']);
+    expect((await load()).mediaId).toBe((await storage.media.list())[0].id);
+  });
+
+  it('Entfernen löscht Verweis und Datei', async () => {
+    const { question, load, storage } = await setupMedia('sound');
+    await user().upload(within(question).getByLabelText('Audiodatei auswählen'), new File(['a'], 'x.mp3', { type: 'audio/mpeg' }));
+    await userEvent.click(await within(question).findByRole('button', { name: 'Entfernen' }));
+    expect(await within(question).findByText('Noch keine Audiodatei.')).toBeInTheDocument();
+    expect((await load()).mediaId).toBeNull();
+    expect(await storage.media.list()).toEqual([]);
+  });
+
+  it('lehnt falsche Formate ab, ohne etwas zu speichern', async () => {
+    const { question, storage } = await setupMedia('video');
+    await user().upload(within(question).getByLabelText('Video auswählen'), new File(['m'], 'film.mov', { type: 'video/quicktime' }));
+    expect(await within(question).findByRole('alert')).toHaveTextContent('„film.mov“ ist kein unterstütztes Videoformat (MP4 oder WebM).');
+    expect(await storage.media.list()).toEqual([]);
+  });
+
+  it('warnt bei Dateien ab 200 MB', async () => {
+    const { question } = await setupMedia('video', async (s, roundId) => {
+      const q = await s.quizzes.addQuestion(roundId, 'video');
+      // großes Medium nur als Metadaten (die Datei selbst wird hier nicht gelesen)
+      await s.db.run('INSERT INTO media (id, path, mime, size, original_name, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+        'big',
+        'media/big',
+        'video/mp4',
+        300 * 1024 * 1024,
+        'konzert.mp4',
+        '2026-11-29T00:00:00Z',
+      ]);
+      await s.quizzes.setQuestionMedia(q.id, 'big');
+    });
+    expect(await within(question).findByText(/Große Datei \(300,0 MB\)/)).toBeInTheDocument();
+  });
+});
+
 describe('QuizEditor – Multiple Choice', () => {
   async function setupChoice() {
     const ctx = await setup(async (s, quizId) => {

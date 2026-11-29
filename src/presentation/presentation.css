@@ -173,6 +173,103 @@
   visibility: hidden;
 }
 
+/* Video / Sound */
+.player {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 1.5cqh;
+  background: #000;
+  cursor: pointer;
+}
+
+.player__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.player--sound {
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 0.05);
+}
+
+.player__note {
+  font-size: 22cqh;
+  line-height: 1;
+  color: var(--color-accent);
+  opacity: 0.35;
+}
+
+/* ♪ nur während der Wiedergabe – pausiert steht dort das ▶ */
+.player--sound:not([data-state='playing']) .player__note {
+  visibility: hidden;
+}
+
+.player--sound[data-state='playing'] .player__note {
+  opacity: 0.7;
+}
+
+.player__overlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 16cqh;
+  height: 16cqh;
+  padding-left: 1cqh;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.55);
+  font-size: 8cqh;
+  color: #fff;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.player[data-state='ended'] .player__overlay {
+  padding-left: 0;
+}
+
+.player__progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 0.8cqh;
+  background: rgb(255 255 255 / 0.15);
+}
+
+.player__progress > div {
+  height: 100%;
+  background: var(--color-accent);
+}
+
+.player--missing {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  border: 0.4cqh dashed var(--color-text-muted);
+  border-radius: 1.5cqh;
+  font-size: 4cqh;
+  color: var(--color-text-muted);
+}
+
+.slide__answer--compact {
+  flex: none;
+  margin-top: 0;
+  padding: 2cqh 3cqh;
+  font-size: 5.5cqh;
+}
+
+.slide__answer--hidden {
+  visibility: hidden;
+}
+
 /* Multiple Choice */
 .choices {
   display: grid;
