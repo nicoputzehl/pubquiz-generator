@@ -54,7 +54,7 @@ async function checksum(page: Page, id: string) {
 
 test('Speicher startet mit aktuellem Schema', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('link', { name: 'Einstellungen' }).click();
+  await page.getByRole('link', { name: 'Einstellungen', exact: true }).click();
   await expect(page.getByTestId('db-info')).toHaveText(/SQLite 3\.\d+\.\d+ · Schema-Version \d+/);
   await expect(page.getByTestId('media-totals')).toHaveText('0 Mediendateien (0 B)');
 });
@@ -70,7 +70,7 @@ test('Medien und Metadaten überstehen einen Reload byte-genau', async ({ page }
   await ready(page);
   expect(await checksum(page, id)).toEqual(before);
 
-  await page.getByRole('link', { name: 'Einstellungen' }).click();
+  await page.getByRole('link', { name: 'Einstellungen', exact: true }).click();
   await expect(page.getByTestId('media-totals')).toHaveText('1 Mediendatei (20,0 MB)');
 
   // Quiz löschen → Medium verwaist → beim nächsten Start aufgeräumt
@@ -112,6 +112,6 @@ test('zweites Fenster bekommt eine verständliche Meldung statt kaputter Daten',
   await second.goto('/');
   await expect(second.getByRole('alert')).toContainText('bereits in einem anderen Fenster', { timeout: 15_000 });
   // erstes Fenster arbeitet weiter
-  await page.getByRole('link', { name: 'Einstellungen' }).click();
+  await page.getByRole('link', { name: 'Einstellungen', exact: true }).click();
   await expect(page.getByTestId('db-info')).toBeVisible();
 });

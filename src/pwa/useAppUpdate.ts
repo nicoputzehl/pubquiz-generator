@@ -1,4 +1,5 @@
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { scheduleUpdateChecks } from './updateChecks';
 
 export type AppUpdate = {
   /** Eine neue Version ist geladen und wartet auf Aktivierung. */
@@ -14,7 +15,11 @@ export function useAppUpdate(): AppUpdate {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
-  } = useRegisterSW();
+  } = useRegisterSW({
+    onRegisteredSW(_url, registration) {
+      if (registration) scheduleUpdateChecks(registration);
+    },
+  });
 
   return {
     updateAvailable: needRefresh,
