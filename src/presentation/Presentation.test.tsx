@@ -139,3 +139,48 @@ describe('Präsentation', () => {
     expect(within(stage()).getByText('Prost!').tagName).toBe('STRONG');
   });
 });
+
+describe('Präsentation – Multiple Choice', () => {
+  beforeEach(async () => {
+    storage = await memoryStorage();
+    const quiz = await storage.quizzes.create('MC');
+    quizId = quiz.id;
+    const r = await storage.quizzes.addRound(quiz.id);
+    const q = await storage.quizzes.addQuestion(r.id, 'choice');
+    await storage.quizzes.updateQuestion(q.id, { text: 'Hauptstadt von Frankreich?' });
+    const c = await storage.quizzes.addOption(q.id);
+    await storage.quizzes.updateOption(q.options[0].id, { text: 'Lyon' });
+    await storage.quizzes.updateOption(q.options[1].id, { text: 'Paris' });
+    await storage.quizzes.updateOption(c.id, { text: 'Marseille' });
+    await storage.quizzes.setCorrectOption(q.options[1].id);
+  });
+
+  const choices = () =>
+    within(stage())
+      .getAllByRole('listitem')
+      .map((li) => [li.textContent, li.getAttribute('data-state')]);
+
+  it('zeigt die Optionen mit Buchstaben, ohne die Lösung zu verraten', async () => {
+    await present(2); // Start, Runde 1, Frage 1
+    expect(stage()).toHaveTextContent('Hauptstadt von Frankreich?');
+    expect(choices()).toEqual([
+      ['aLyon', 'neutral'],
+      ['bParis', 'neutral'],
+      ['cMarseille', 'neutral'],
+    ]);
+  });
+
+  it('Auflösung: erst neutral, dann richtige hervorgehoben und falsche ausgegraut', async () => {
+    await present(4); // Auflösung Frage 1, verdeckt
+    expect(choices().map(([, s]) => s)).toEqual(['neutral', 'neutral', 'neutral']);
+    await userEvent.keyboard('{ArrowRight}');
+    expect(choices()).toEqual([
+      ['aLyon', 'wrong'],
+      ['bParis✓', 'correct'],
+      ['cMarseille', 'wrong'],
+    ]);
+    expect(within(stage()).getByLabelText('richtig')).toBeInTheDocument();
+    // keine Textantwort-Box bei MC
+    expect(screen.queryByTestId('answer')).not.toBeInTheDocument();
+  });
+});

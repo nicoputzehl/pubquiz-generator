@@ -62,6 +62,22 @@ export const migrations: Migration[] = [
       CREATE INDEX question_by_round ON question (round_id, position);
     `,
   },
+  {
+    version: 3,
+    name: 'question-option',
+    // Antwortoptionen für Multiple Choice. „Genau eine richtig“ und „2–6 Optionen“
+    // setzt das Repository durch (SPEC §4).
+    sql: `
+      CREATE TABLE question_option (
+        id          TEXT PRIMARY KEY,
+        question_id TEXT NOT NULL REFERENCES question(id) ON DELETE CASCADE,
+        position    INTEGER NOT NULL,
+        text        TEXT NOT NULL DEFAULT '',
+        is_correct  INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX option_by_question ON question_option (question_id, position);
+    `,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = migrations[migrations.length - 1].version;

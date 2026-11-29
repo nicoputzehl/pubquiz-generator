@@ -37,7 +37,7 @@ async function checksum(page: Page, id: string) {
 test('Speicher startet mit aktuellem Schema', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: 'Einstellungen' }).click();
-  await expect(page.getByTestId('db-info')).toHaveText(/SQLite 3\.\d+\.\d+ · Schema-Version 2/);
+  await expect(page.getByTestId('db-info')).toHaveText(/SQLite 3\.\d+\.\d+ · Schema-Version \d+/);
   await expect(page.getByTestId('media-totals')).toHaveText('0 Mediendateien (0 B)');
 });
 

@@ -127,6 +127,78 @@ a {
   list-style: none;
 }
 
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.badge {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.options {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid #3a3e4a;
+  border-radius: calc(var(--radius) / 2);
+}
+
+.options > .button {
+  justify-self: start;
+}
+
+.options legend {
+  padding: 0 4px;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+
+.option-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.option-row .field {
+  margin: 0;
+}
+
+.option-row input[type='radio'] {
+  width: 20px;
+  height: 20px;
+  margin-top: 22px;
+  accent-color: var(--color-correct);
+}
+
+.option-row > .button {
+  margin-top: 22px;
+}
+
+.option-row--correct .field input {
+  border-color: var(--color-correct);
+}
+
+.warning {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: 0.9rem;
+}
+
 .question {
   padding: 12px;
   border-left: 3px solid var(--color-accent);

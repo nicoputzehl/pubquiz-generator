@@ -10,6 +10,7 @@ const q = (id: string, text = `Frage ${id}`, answer = `Antwort ${id}`): Question
   type: 'open',
   text,
   answer,
+  options: [],
 });
 const round = (id: string, title: string, questions: Question[], intro = ''): RoundWithQuestions => ({
   id,

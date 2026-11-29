@@ -35,7 +35,7 @@ als falsch, wird zuerst `SPEC.md` angepasst, dann der Code.
 
 **Fertig, wenn:** ein Quiz aus offenen Fragen lässt sich vollständig am Beamer präsentieren.
 
-## Etappe 4 – Multiple Choice
+## ✅ Etappe 4 – Multiple Choice
 
 - 2–6 Optionen, genau eine richtig
 - Auflösung: richtige Option hervorgehoben, falsche ausgegraut
