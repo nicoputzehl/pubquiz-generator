@@ -10,13 +10,19 @@ Stand: 2026-11-29. Ergebnis der Planungsrunde auf Basis von `IDEA.md`.
     - Brave: für die App-Domain darf „Daten beim Beenden löschen“ nicht aktiv sein, sonst gehen Quiz-Daten verloren.
   - Safari auf macOS („Zum Dock hinzufügen“): unterstützt (Installation und `persist()` im Storage-Spike bestätigt).
     - Eine installierte Safari-App hat einen eigenen, vom normalen Safari-Tab getrennten Speicher – immer die installierte App nutzen.
+  - **Hinweise in der App** (Etappe 9): Die Einstellungen zeigen unter „Hinweise zu diesem Browser“ alles, was für den erkannten Browser gilt. Brave erkennt die App an `navigator.brave`, eine installierte App an `display-mode: standalone`.
+    - Brave: Warnung vor „Daten beim Beenden löschen“. Ob die Einstellung aktiv ist, kann die App nicht erkennen – daher immer.
+    - Safari im Tab: bitte installieren, Speicher ist getrennt, Übertragen per Export/Import.
+    - Installierte Safari-App: Hinweis auf den getrennten Speicher.
+    - Chrome/Edge im Tab: Tipp zum Installieren.
+    - Warnungen vor Datenverlust (Brave, Safari-Tab) erscheinen zusätzlich als Banner auf der Startseite, bis „Verstanden“ geklickt wird (gemerkt pro Browser).
 - **Stack:** React + TypeScript + Vite, `vite-plugin-pwa` (Service Worker, Offline-Caching).
   - Kein React Native / Expo (keine Mobile-Zielplattform).
 - **Hosting:** statisch auf GitHub Pages, Deployment per GitHub Action.
   - Feste Domain (idealerweise eigene Domain), da lokale Daten an den Origin gebunden sind – ein URL-Wechsel bedeutet leere Daten. Domain festlegen, bevor echte Daten angelegt werden.
     - Geplant: eine Subdomain von `nicoputzehl.de` (noch offen). Bis dahin läuft die App unter der GitHub-Pages-Standard-URL – dort nur Testdaten anlegen.
   - Keine Server-Logik, keine Datenübertragung, keine Accounts.
-- **App-Updates:** Neue Version wird im Hintergrund geladen und nur nach Bestätigung aktiviert („Neue Version verfügbar – neu laden“). Dieser Hinweis wird während einer laufenden Präsentation nie angezeigt.
+- **App-Updates:** Neue Version wird im Hintergrund geladen und nur nach Bestätigung aktiviert („Neue Version verfügbar – neu laden“). Dieser Hinweis wird während einer laufenden Präsentation nie angezeigt (erscheint danach). Neben dem Start prüft die App stündlich auf eine neue Version, solange sie online ist – eine installierte App bleibt oft lange offen. „Später“ blendet den Hinweis bis zum nächsten Start aus.
 - **Sprache:** UI nur Deutsch. Alle UI-Texte zentral halten (z. B. ein Strings-Modul), damit Mehrsprachigkeit später nachrüstbar ist.
 
 ## 2. Speicherung

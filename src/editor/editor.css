@@ -398,3 +398,18 @@ label.button:focus-within {
   border-radius: calc(var(--radius) / 2);
   background: rgb(255 255 255 / 0.03);
 }
+
+.hint-banner {
+  border-left: 3px solid var(--color-accent);
+}
+
+.hint-banner p {
+  margin: 0 0 8px;
+}
+
+.hint-banner__actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: flex-end;
+}

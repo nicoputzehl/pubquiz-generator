@@ -75,6 +75,6 @@ test('Bild entfernen und Frage löschen räumt Mediendateien auf', async ({ page
   await q.getByRole('button', { name: 'Frage löschen' }).click();
   await expect(round.getByText('Noch keine Fragen in dieser Runde.')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Einstellungen' }).click();
+  await page.getByRole('link', { name: 'Einstellungen', exact: true }).click();
   await expect(page.getByTestId('media-totals')).toHaveText('0 Mediendateien (0 B)');
 });

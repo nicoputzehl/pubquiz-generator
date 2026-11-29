@@ -4,6 +4,7 @@ import { href, navigate } from '../router';
 import { useStorage } from '../storage/StorageProvider';
 import { t } from '../strings/de';
 import { importQuiz, ImportError } from '../transfer/quizTransfer';
+import { BrowserHintBanner } from '../pwa/BrowserHints';
 import { ExportButton } from './ExportButton';
 
 type ImportState = { status: 'idle' } | { status: 'busy' } | { status: 'done'; title: string } | { status: 'failed'; message: string };
@@ -68,6 +69,7 @@ export function HomePage() {
           </button>
         </div>
       </div>
+      <BrowserHintBanner />
       {importState.status === 'done' && (
         <p className="notice" role="status">
           {t.transfer.imported(importState.title)}

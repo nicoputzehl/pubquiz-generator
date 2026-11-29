@@ -157,6 +157,19 @@ export const de = {
     loading: 'Quiz wird geladen …',
     stageLabel: 'Präsentation',
   },
+  hints: {
+    title: 'Hinweise zu diesem Browser',
+    bannerLabel: 'Hinweis zum Browser',
+    dismiss: 'Verstanden',
+    more: 'Mehr in den Einstellungen',
+    'brave-clear-on-exit':
+      'Brave: Für diese App darf „Cookies und Websitedaten beim Beenden löschen“ nicht aktiv sein (Schild-Symbol in der Adressleiste bzw. Einstellungen → Datenschutz) – sonst sind beim nächsten Start alle Quiz weg.',
+    'safari-install':
+      'Safari: Bitte die App über „Ablage → Zum Dock hinzufügen“ installieren und nur dort arbeiten. Die installierte App hat einen eigenen Speicher – was hier im Safari-Tab angelegt wird, ist dort nicht zu sehen. Zum Übertragen ein Quiz hier exportieren und in der App importieren.',
+    'safari-separate':
+      'Safari-App: Die Daten liegen getrennt vom normalen Safari-Tab. Quiz aus dem Tab lassen sich per Export/Import übernehmen.',
+    install: 'Tipp: Über „App installieren“ in der Adressleiste läuft der Pubquiz Generator als eigenes Fenster, auch offline.',
+  },
   update: {
     available: 'Neue Version verfügbar.',
     reload: 'Neu laden',

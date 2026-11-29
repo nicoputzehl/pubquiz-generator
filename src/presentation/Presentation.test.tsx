@@ -188,6 +188,14 @@ describe('Präsentation – Video- und Soundfrage', () => {
     expect(mediaEl().paused).toBe(false);
   });
 
+  it('Klick neben den Player schaltet weiter (SPEC §6)', async () => {
+    await mediaQuiz('sound');
+    await present(2);
+    await waitFor(() => expect(mediaEl()).toHaveAttribute('src'));
+    await userEvent.click(stage());
+    expect(stepInUrl()).toBe(3);
+  });
+
   it('nach dem Ende: ↺ und erneutes Abspielen von vorn', async () => {
     await mediaQuiz('sound');
     await present(2);

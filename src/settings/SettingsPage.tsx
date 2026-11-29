@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatBytes } from '../format';
 import { t } from '../strings/de';
 import { useStorage } from '../storage/StorageProvider';
+import { BrowserHintList } from '../pwa/BrowserHints';
 import { getPersistenceStatus, requestPersistence, type PersistenceStatus } from '../storage/persistence';
 
 type Props = {
@@ -50,6 +51,7 @@ export function SettingsPage({ persistence = defaultPersistence }: Props) {
         {totals && <li data-testid="media-totals">{t.settings.media(totals.count, formatBytes(totals.bytes))}</li>}
         <li data-testid="db-info">{t.settings.database(info.sqliteVersion, info.schemaVersion)}</li>
       </ul>
+      <BrowserHintList />
     </section>
   );
 }

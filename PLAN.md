@@ -62,7 +62,7 @@ als falsch, wird zuerst `SPEC.md` angepasst, dann der Code.
 - Quiz als `.zip` (JSON mit Schema-Version + Medien)
 - Import legt immer eine Kopie mit neuen IDs an
 
-## Etappe 9 – Feinschliff
+## ✅ Etappe 9 – Feinschliff
 
 - Update-Hinweis („Neue Version verfügbar“), nie während einer Präsentation
 - Speicherstatus-Ansicht, Hinweise für Brave/Safari (SPEC §1)
